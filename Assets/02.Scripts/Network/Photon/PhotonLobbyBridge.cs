@@ -51,6 +51,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private const float HandshakeSeconds = 2.5f; // 방에 들어온 직후 방장의 퐁을 기다리는 시간. 퐁이 없어도 요청은 보낸다 (옛 버전 방장은 퐁을 못 준다)
     private const float MasterLeaveFlushSeconds = 0.5f; // 방장이 나갈 때, 방금 보낸 알림이 Photon으로 나갈 시간을 준다
     private const float AnswerWarnSeconds = 5f;  // 입장 요청을 보낸 뒤 이 시간 안에 답이 없으면 방에서 나온다 (화면의 10초 제한보다 먼저)
+    private const float MaintenanceRecheckSeconds = 120f; // 로비와 대기방에서 점검 표시를 다시 읽는 간격 (v1.3.2)
 
     private const string LeaveRoomJson = "{\"type\":\"LEAVE_ROOM\"}";
 
@@ -74,6 +75,12 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
     private bool refreshingLobby;   // 로비에 연결하는 중 (재시도 포함). 다른 연결 시도가 겹치지 않게 한다
     private bool everOnline;        // 이번에 로비를 Photon에 연결한 뒤로 한 번이라도 연결됐는지
+
+    // 점검 알리기 (v1.3.2): 다음에 점검 표시를 읽을 시각, 읽는 중인지, 대기방에서 점검 안내를 띄웠는지, 방장이 시작 전 확인을 하는 중인지
+    private float nextMaintenanceCheckAt;
+    private bool checkingMaintenance;
+    private bool roomMaintenanceNoticed;
+    private bool checkingStart;
 
     // 끊겨서 같은 방에 자동으로 다시 들어가는 중인지, 그리고 방장의 답
     private bool autoRejoining;
@@ -119,6 +126,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         if (IsActive) return;
         IsActive = true;
         everOnline = false;
+        nextMaintenanceCheckAt = Time.unscaledTime + MaintenanceRecheckSeconds; // 로비에 연결할 때 이미 읽으므로 첫 확인은 한 간격 뒤에
 
         LobbyNetwork.Instance.Host = this;
         connection.GameBridge.Enable(); // 게임 진행도 같이 Photon으로 보낸다
@@ -210,6 +218,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     public void Tick()
     {
         if (!IsActive || connection.OfflineMode) return;
+        TickMaintenance();
         if (connection.Current != PhotonConnection.ConnectionState.Disconnected) return;
         if (busy || leaving || finishing || autoRejoining || refreshingLobby || lastSnapshot != null) return; // 방 안이거나 방에 드나드는 중, 이미 연결을 시도하는 중이면 그쪽이 맡는다
         if (SceneManager.GetActiveScene().path != SceneFlow.LobbyScenePath) return;
@@ -218,6 +227,105 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         nextLobbyAttemptAt = Time.unscaledTime + AutoLobbyRetrySeconds;
         Log("로비에 연결돼 있지 않아 연결합니다");
         Run(RefreshRoomList(), "로비 연결");
+    }
+
+    // ───────────── 점검 알리기 (v1.3.2) ─────────────
+
+    /// <summary>
+    /// 로비와 대기방에 있는 동안 몇 분마다 점검 표시를 다시 읽는다. 로비에 연결할 때만 읽으면, 점검을 켠 뒤에도
+    /// 이미 로비나 대기방에 있던 사람이 온라인 게임을 새로 시작할 수 있어서다. 게임 중에는 읽지 않는다. (끝까지 하게 둔다)
+    /// </summary>
+    private void TickMaintenance()
+    {
+        if (checkingMaintenance || Time.unscaledTime < nextMaintenanceCheckAt) return;
+        if (busy || leaving || finishing || autoRejoining || refreshingLobby) return; // 방에 드나들거나 연결하는 중이면 그쪽이 끝난 뒤에 읽는다
+        if (SceneManager.GetActiveScene().path != SceneFlow.LobbyScenePath) return;
+        if (!InLobbyList && !InWaitingRoom) return;
+
+        nextMaintenanceCheckAt = Time.unscaledTime + MaintenanceRecheckSeconds;
+        Run(RecheckMaintenance(), "점검 확인");
+    }
+
+    // 방 밖에서 로비(방 목록)에 연결돼 있다
+    private bool InLobbyList => connection.Current == PhotonConnection.ConnectionState.InLobby && lastSnapshot == null;
+
+    // 방 안이고 아직 게임을 시작하지 않았다 (대기방)
+    private bool InWaitingRoom => connection.IsInSession && lastSnapshot != null && lastSnapshot.status == RoomStatus.WAITING;
+
+    private async Task RecheckMaintenance()
+    {
+        checkingMaintenance = true;
+        MaintenanceCheck check;
+        try { check = await connection.RecheckMaintenanceAsync(); }
+        finally { checkingMaintenance = false; }
+
+        if (!IsActive || connection.OfflineMode) return;
+
+        if (!check.IsBlocked)
+        {
+            // 대기방에서 점검 안내를 띄웠는데 점검이 끝났으면 다시 시작할 수 있다고 알린다
+            if (roomMaintenanceNoticed && InWaitingRoom) Notify("MAINTENANCE_END", "서버 점검이 끝났어요. 게임을 시작할 수 있어요");
+            roomMaintenanceNoticed = false;
+            return;
+        }
+
+        if (InLobbyList && !busy && !leaving)
+        {
+            // 로비: 연결할 때와 같이 혼자 하기로 바꾼다
+            Log(check.Block == MaintenanceBlock.Outdated ? "로비에 있는 동안 구버전이 됐습니다" : "로비에 있는 동안 서버 점검이 시작됐습니다");
+            await FallbackToLocal("점검 중이거나 구버전입니다", null, StartedMessage(check));
+            return;
+        }
+
+        if (InWaitingRoom && !roomMaintenanceNoticed)
+        {
+            // 대기방: 방은 그대로 두고 알리기만 한다. 시작은 방장이 누를 때 다시 읽어서 막는다 (StartGameAfterCheck)
+            Log("대기방에 있는 동안 점검 표시가 켜졌습니다. 게임 시작을 막습니다");
+            roomMaintenanceNoticed = true;
+            Notify("MAINTENANCE", check.Block == MaintenanceBlock.Outdated
+                ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+                : "서버 점검이 시작됐어요. 점검이 끝날 때까지 게임을 시작할 수 없어요");
+        }
+    }
+
+    /// <summary>
+    /// 방장 쪽: 시작 요청을 호스트에게 넘기기 전에 점검 표시를 한 번 더 읽는다. 몇 분마다 읽기만으로는 반영이 늦을 수 있어서다.
+    /// 막혔으면 시작하지 않고 방 사람 모두에게 알린다. 방은 그대로 둔다.
+    /// </summary>
+    private async Task StartGameAfterCheck(long senderId, string json)
+    {
+        if (checkingStart) return; // 확인하는 동안 시작을 또 눌렀다. 첫 요청의 결과를 따른다
+        checkingStart = true;
+        MaintenanceCheck check;
+        try { check = await connection.RecheckMaintenanceAsync(); }
+        finally { checkingStart = false; }
+
+        if (host == null) return; // 확인하는 동안 방장이 바뀌었거나 방을 나갔다
+
+        if (check.IsBlocked)
+        {
+            Log(check.Block == MaintenanceBlock.Outdated ? "구버전이라 게임 시작을 막았습니다" : "서버 점검 중이라 게임 시작을 막았습니다");
+            host.RejectStart(senderId, "MAINTENANCE", check.Block == MaintenanceBlock.Outdated
+                ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+                : "서버 점검 중이라 게임을 시작할 수 없어요");
+            return;
+        }
+
+        host.OnRequest(senderId, json);
+    }
+
+    // 이 PC의 화면에만 안내를 띄운다
+    private void Notify(string code, string message)
+    {
+        LobbyNetwork.Instance.ReceiveLobbyMessage(LobbyMessageType.LOBBY_ERROR, ErrorJson(code, message));
+    }
+
+    /// <summary>로비에 있는 동안 점검이 시작돼 혼자 하기로 바꿀 때의 안내 (v1.3.2). 연결할 때 막힌 안내(BlockedMessage)와 구분한다.</summary>
+    private static string StartedMessage(MaintenanceCheck check)
+    {
+        if (check.Block == MaintenanceBlock.Outdated) return Loc.T("새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요");
+        if (check.EndTime.HasValue) return Loc.T("서버 점검이 시작돼 혼자 하기로 바꿨어요 ({0}까지)", check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm"));
+        return Loc.T("서버 점검이 시작돼 혼자 하기로 바꿨어요");
     }
 
     private async Task RefreshRoomList()
@@ -665,6 +773,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         lastSnapshot = null;
         lastRegistryJson = null;
         lastStatusPlaying = false;
+        roomMaintenanceNoticed = false;
         rejoiningRefs.Clear();
         busy = false;
         awaitingAnswer = false;
@@ -716,6 +825,13 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         if (type == "ENTER_ROOM" && rejoiningRefs.Remove(sender.PlayerId))
         {
             host.RejoinPlayingRoom(senderId);
+            return;
+        }
+
+        // 게임 시작은 점검 표시를 한 번 더 읽은 뒤에 넘긴다 (v1.3.2)
+        if (type == "START_GAME")
+        {
+            Run(StartGameAfterCheck(senderId, json), "게임 시작 전 점검 확인");
             return;
         }
 

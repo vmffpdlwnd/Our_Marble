@@ -555,4 +555,10 @@ BBG치킨	BBG Chicken
 오프라인 (업데이트 필요)	Offline (update needed)
 서버 점검 중이라 혼자 하기로 시작해요	The server is under maintenance, so you're in solo play
 서버 점검 중이라 혼자 하기로 시작해요 ({0}까지)	The server is under maintenance until {0}, so you're in solo play
+서버 점검이 시작돼 혼자 하기로 바꿨어요	Server maintenance has started, so you've been switched to solo play
+서버 점검이 시작돼 혼자 하기로 바꿨어요 ({0}까지)	Server maintenance has started (until {0}), so you've been switched to solo play
+서버 점검이 시작됐어요. 점검이 끝날 때까지 게임을 시작할 수 없어요	Server maintenance has started. You can't start a game until it's over
+서버 점검 중이라 게임을 시작할 수 없어요	The server is under maintenance, so the game can't start
+서버 점검이 끝났어요. 게임을 시작할 수 있어요	Server maintenance is over. You can start a game now
+새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요	A new version is out. You can't start a game until you update
 새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요	A new version is out. Only solo play is available until you update
