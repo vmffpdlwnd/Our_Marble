@@ -67,6 +67,8 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | Photon 연결, 재접속, 방장 승계 | `Network/Photon/` (`PhotonConnection`, `PhotonRejoinLoop`, `PlayerRegistry`) |
 | 요청과 알림 메시지 | `Network/DTO/`, 보내고 받는 입구는 `Network/GameNetwork`, `Network/LobbyNetwork` |
 | 계정과 전적(PlayFab) | `Network/PlayFab/` (`PlayFabIdentity`, `PlayFabProfile`, `PlayFabRest`, `GameRecord`) |
+| 로그인은 한 기기에서만 (v1.3.3 접속 규칙 1, 나중에 로그인한 기기가 이김) | `Network/PlayFab/LoginDevice` (기기 표시를 PlayFab 계정 데이터 `LoginDevice`에 기록하고 30초마다 확인). 기록과 확인은 `PhotonConnection.JoinLobby`의 `Device.ClaimOrVerifyAsync`, 주기 확인은 `PhotonConnection.Update`의 `Device.Tick`, 새 로그인은 `PhotonAutoStart`(로그인 씬)와 계정 변경 때 `Device.NewLogin`. 밀려나면 `PhotonLobbyBridge.LeaveForOtherDevice` → `SceneFlow.ToLogin` |
+| 한 사람은 게임 하나에만 (v1.3.3 접속 규칙 2, 하던 게임 방을 계정에 기억) | `Network/PlayFab/PlayingRoom` (PlayFab 계정 데이터 `PlayingRoom`, 로비 연결 때 `PhotonConnection.JoinLobby`에서 읽음). 기억하고 지우는 곳은 `PhotonLobbyBridge.LastGameRoom`, 다른 방 만들기와 입장 막기는 `PhotonLobbyBridge.BlockedByOtherGame` (`CreateRoomFlow`, `EnterRoomFlow`) |
 | 점검과 구버전 혼자 하기 (v1.3.1) | 판단은 `Network/PlayFab/MaintenanceRules` (PlayFab Title Data `Maintenance`), 읽기는 `PhotonConnection.JoinLobby`의 `CheckMaintenanceAsync`(결과 `Blocked`), 안내는 `PhotonLobbyBridge.BlockedMessage`, 로비 헤더 사유는 `LobbyConnectionStatus.OfflineReason` → `LobbyManager.OfflineText`. 로비와 대기방에서 2분마다 다시 읽기(v1.3.2)는 `PhotonLobbyBridge.TickMaintenance` → `PhotonConnection.RecheckMaintenanceAsync`, 게임 시작 직전 확인은 `PhotonLobbyBridge.StartGameAfterCheck` → 막히면 `LocalLobbyHost.RejectStart`(방 모두에게 알림) |
 | 방과 게임 상태 데이터 | `State/` (`GameState`, `PlayerState`, `RoomSnapshot`, `RoomSummary`) |
 | 맵 고르기 (방의 맵으로 보드 정하기) | 맵 이름과 고를 수 있는 맵은 `LobbyManager.Maps`, `MapAvailable`(맵 번호 = 순서, 초상화 `mapSprites` = `05.Art/UI/UI_Map_*`). 게임 시작 알림 `GameStartedBroadcast.mapId` → `SceneFlow.ToGame(mapId)` → `BoardManager.SelectBoard`(`defaultBoard`, `otherBoards`) |
@@ -96,5 +98,5 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 ### 참고
 
 - 영문화(한/영 전환)는 v1.1.3으로 배포했다. (PR #27) 계획과 결정은 `docs/작업현황.md`와 기획서 9.3.
-- 네트워크 버전은 `PhotonConnection.NetworkVersion`(현재 4, v1.2 작업에서 파산 신청 알림을 넣으며 올림). 방을 다루는 방식이 바뀌면 올려서 옛 빌드와 섞이지 않게 한다.
+- 네트워크 버전은 `PhotonConnection.NetworkVersion`(현재 6, v1.3.3 접속 규칙에서 올림. v1.3.3 작업 중에는 다시 올리지 않는다). 방을 다루는 방식이 바뀌면 올려서 옛 빌드와 섞이지 않게 한다.
 - 호스트 권위 방식과 요청 검증 순서는 [`docs/기획서.md`](docs/기획서.md) 5장.

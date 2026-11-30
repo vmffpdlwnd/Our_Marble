@@ -88,23 +88,14 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private enum RejoinAnswer { Pending, Accepted, Rejected, Failed }
     private RejoinAnswer rejoinAnswer;
 
-    private const string LastGameRoomKey = "Photon.LastGameRoom";
-
     /// <summary>
     /// 내가 하던 게임 방의 코드. 게임이 시작되면 기억하고, 게임이 끝나거나 일부러 방을 나가면 지운다.
-    /// 앱을 껐다 켜도 남아 있어서, 로비 목록에 그 방이 "이어하기"로 보인다.
+    /// 기기가 아니라 계정에 기억해서(v1.3.3 접속 규칙 2, PlayingRoom) 앱을 껐다 켜도, 다른 기기에서 로그인해도 로비 목록에 그 방이 "이어하기"로 보인다.
     /// </summary>
     private string LastGameRoom
     {
-        get => PlayerPrefs.GetString(LastGameRoomKey, "");
-        set
-        {
-            string next = value ?? "";
-            if (PlayerPrefs.GetString(LastGameRoomKey, "") == next) return;
-
-            PlayerPrefs.SetString(LastGameRoomKey, next);
-            PlayerPrefs.Save();
-        }
+        get => connection.Playing.Code;
+        set => connection.Playing.Set(value);
     }         // 방 목록에서 제외된 방을 로그로 남긴 마지막 내용 (같은 내용을 반복해 남기지 않으려고)
 
     // 요청을 보낸 사람의 연결. 접속자 목록(ActivePlayers)이 늦게 갱신돼도 그 사람에게 답을 보낼 수 있게 요청에서 알아 둔다.
@@ -403,6 +394,10 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     // notice: 화면에 띄울 안내 (이미 번역한 글). 없으면 연결 실패 안내를 띄운다
     private async Task FallbackToLocal(string reason, List<string> replay = null, string notice = null)
     {
+        // 다른 기기 로그인으로 이미 로그인 화면으로 보냈다 (LeaveForOtherDevice). 늦게 끝난 연결 시도가 혼자 하기로 바꾸지 않게 한다.
+        // (혼자 하기로 바꾸면 OfflineMode가 남아 다음 입장 때 온라인을 시도하지 않는다)
+        if (!IsActive) return;
+
         Log($"온라인에 연결하지 못해 이 PC에서 혼자 하기로 전환합니다 ({reason})");
 
         connection.OfflineMode = true; // 타이틀로 돌아갈 때까지 다시 시도하지 않는다
@@ -549,6 +544,12 @@ public class PhotonLobbyBridge : IHostRequestReceiver
                 return;
             }
 
+            if (await BlockedByOtherGame(null))
+            {
+                DeliverError("IN_OTHER_GAME", OtherGameMessage);
+                return;
+            }
+
             // 방 이름은 방장이 정한 이름이고, 비우면 만든 사람의 이름으로 정한다. (호스트도 같은 요청으로 같은 이름을 저장한다)
             // 방 목록에 보일 속성(방장, 인원, 호스트 표시 등)은 방을 만들 때 함께 정해야 다른 PC의 방 목록에 보인다.
             // 화면이 고른 인원과 맵을 처음부터 반영한다. (Photon 방의 최대 인원은 만든 뒤에 못 바꿔서 4로 두고, 실제 자리는 게임 규칙이 막는다)
@@ -597,6 +598,12 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             if (!await EnsureLobby())
             {
                 await FallbackToLocal("로비에 연결하지 못했습니다");
+                return;
+            }
+
+            if (await BlockedByOtherGame(roomId))
+            {
+                DeliverError("IN_OTHER_GAME", OtherGameMessage);
                 return;
             }
 
@@ -653,6 +660,44 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             busy = false;
             if (!connection.IsInSession) queued.Clear();
         }
+    }
+
+    // ───────────── 한 사람은 게임 하나에만 (v1.3.3 접속 규칙 2) ─────────────
+
+    private const string OtherGameMessage = "진행 중인 게임이 있어요. 목록의 '이어하기'로 돌아가 주세요";
+
+    /// <summary>
+    /// 기억한 게임(LastGameRoom)이 아직 진행 중이면 다른 방을 만들거나 들어갈 수 없다. 막아야 하면 true.
+    /// targetRoom: 들어가려는 방 코드 (방 만들기는 null). 기억한 게임 방 자체에 들어가는 것(이어하기)은 막지 않는다.
+    /// 기억한 게임이 방 목록에 없거나 게임 중이 아니면, 내가 없는 동안 끝났거나 사라진 것이라 지우고 막지 않는다.
+    /// 방 목록을 아직 받지 못해 알 수 없으면 막지 않는다. (연결이 느린 것만으로 게임을 못 하게 하지 않으려고. 기억한 값은 그대로 둔다)
+    /// </summary>
+    private async Task<bool> BlockedByOtherGame(string targetRoom)
+    {
+        string mine = LastGameRoom;
+        if (string.IsNullOrEmpty(mine) || mine == targetRoom) return false;
+
+        // 로비에 방금 연결했다면 방 목록이 오기까지 잠깐 걸린다
+        float until = Time.unscaledTime + RoomListWaitSeconds;
+        while ((!connection.SessionsReceived || !connection.Sessions.Any(session => session.Name == mine)) && Time.unscaledTime < until)
+            await Task.Yield();
+
+        if (!connection.SessionsReceived)
+        {
+            Log($"방 목록을 받지 못해 진행 중인 게임({PhotonConnection.FormatCode(mine)})을 확인하지 못했습니다. 막지 않습니다");
+            return false;
+        }
+
+        SessionInfo info = connection.Sessions.FirstOrDefault(session => session.Name == mine);
+        if (info == null || StringProp(info, KeyState, StateWaiting) != StatePlaying)
+        {
+            Log($"기억한 게임({PhotonConnection.FormatCode(mine)})이 끝났거나 사라져서 지웁니다");
+            LastGameRoom = null;
+            return false;
+        }
+
+        Log($"진행 중인 게임({PhotonConnection.FormatCode(mine)})이 있어서 다른 방에 들어가지 않습니다");
+        return true;
     }
 
     private async Task LeaveRoomFlow(string json)
@@ -1019,6 +1064,18 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         Log("타이틀로 돌아가서 방과 연결을 정리합니다");
         ClearRoomState();
         await connection.Disconnect();
+    }
+
+    /// <summary>
+    /// 접속 규칙 1 (v1.3.3): 다른 기기가 같은 계정으로 나중에 로그인해서, 이 기기를 로그인 화면으로 보낸다. (LoginDevice.DisplacedDetected가 부른다)
+    /// 방장에게 나간다고 알리지 않고 연결만 끊는다. 게임 중이었다면 방장은 연결이 끊긴 사람처럼 자리를 남기고 AFK로 대신 진행한다. (게임 중 나가기와 같다)
+    /// 이 연결을 먼저 끄고(IsActive) 씬을 바꾼다. 그래야 진행 중이던 연결 재시도가 멈추고, 늦게 끝난 시도가 혼자 하기로 바꾸지 않는다.
+    /// </summary>
+    public void LeaveForOtherDevice()
+    {
+        Log("다른 기기에서 같은 계정으로 로그인했습니다. 연결을 끊고 로그인 화면으로 갑니다");
+        if (IsActive) Run(Disable(), "다른 기기 로그인");
+        SceneFlow.ToLogin(Loc.T("다른 기기에서 같은 계정으로 로그인해서 연결을 끊었어요"));
     }
 
     // ───────────── 게임 화면에서 나가기 ─────────────
@@ -1434,6 +1491,9 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         }
 
         if (type == LobbyMessageType.GAME_STARTED) connection.GameBridge.ResetForNewGame(); // 새 게임: 이전 게임의 보관 중인 것을 버린다
+
+        // 이어하기로 들어가려 했는데 방장이 돌아올 수 없다고 했다 (게임이 끝났거나 파산함). 기억한 게임을 지워서 다른 게임을 막지 않게 한다 (v1.3.3 접속 규칙 2)
+        if (type == LobbyMessageType.LOBBY_ERROR && IsDefiniteRejection(json)) LastGameRoom = null;
 
         LobbyNetwork.Instance.ReceiveLobbyMessage(type, json);
 

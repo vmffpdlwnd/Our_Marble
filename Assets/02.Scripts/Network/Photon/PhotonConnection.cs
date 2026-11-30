@@ -25,10 +25,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
     // 이 값이 다른 빌드끼리는 서로의 방이 보이지 않는다. 통신 방식이 바뀌어 호환되지 않으면 올린다.
     // (옛 빌드의 방이 보이지 않게 해서, 응답 없는 옛 방에 들어가 헤매는 일을 막는다)
-    public const string NetworkVersion = "5";
+    // 6: v1.3.3 접속 규칙. 옛 빌드는 한 기기 로그인을 지키지 않아서 같은 방에 섞이지 않게 올렸다. (v1.3.3 작업 중에는 다시 올리지 않는다)
+    public const string NetworkVersion = "6";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.3";
+    public const string CodeRevision = "11-3.5";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -99,6 +100,15 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>내 프로필(닉네임 등)을 PlayFab에 저장하는 쪽</summary>
     public PlayFabProfile Profile { get; private set; }
 
+    /// <summary>로그인은 한 기기에서만 (v1.3.3 접속 규칙 1). 다른 기기가 나중에 로그인하면 이 기기를 로그인 화면으로 보낸다</summary>
+    public LoginDevice Device { get; private set; }
+
+    /// <summary>내가 하던 게임 방을 계정에 기억하는 쪽 (v1.3.3 접속 규칙 2). 다른 기기에서도 이어하기가 보이고, 그 게임이 끝나기 전에는 다른 게임에 못 들어간다</summary>
+    public PlayingRoom Playing { get; private set; }
+
+    /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
+    public bool SessionsReceived { get; private set; }
+
     /// <summary>방 안의 사람을 연결 번호와 게임 번호로 나눠 기억하는 곳. 방장 PC가 쓰고, 끊겼다 돌아온 사람을 같은 자리에 붙인다</summary>
     public PlayerRegistry Registry { get; } = new PlayerRegistry();
 
@@ -131,14 +141,21 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         GameBridge = new PhotonGameBridge(this);
         Identity = new PlayFabIdentity(Add);
         Profile = new PlayFabProfile(Identity, Add);
+        Device = new LoginDevice(Identity, Add);
+        Playing = new PlayingRoom(Identity, Add);
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
-        // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다.
+        // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
         Identity.AccountChanged += () =>
         {
             Profile.ResetForAccountChange();
+            Device.NewLogin();
+            Playing.NewLogin();
             _ = Disconnect();
         };
+
+        // 다른 기기가 같은 계정으로 나중에 로그인했다. 로비, 대기방, 게임 어디에 있든 연결을 끊고 로그인 화면으로 간다.
+        Device.DisplacedDetected += LobbyBridge.LeaveForOtherDevice;
     }
 
     // ───────────── 상태 조회 ─────────────
@@ -265,6 +282,19 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             await Disconnect(); // 이미 연결돼 있던 것이 있으면 정리한다 (다른 실패와 같게)
             return false;
         }
+
+        // 접속 규칙 1 (v1.3.3): 로그인은 한 기기에서만. 이번 로그인에서 처음이면 이 기기를 계정에 기록하고, 이미 기록했으면 아직 이 기기인지 확인한다.
+        // 다른 기기에 밀려났으면 연결하지 않는다. (로그인 화면으로 보내는 일은 Device.DisplacedDetected가 한다)
+        if (!await Device.ClaimOrVerifyAsync())
+        {
+            Add("다른 기기에서 같은 계정으로 로그인해서 Photon에 연결하지 않습니다");
+            await Disconnect();
+            return false;
+        }
+
+        // 접속 규칙 2 (v1.3.3): 내가 하던 게임 방을 계정에서 읽는다. 방 목록의 "이어하기"와 다른 게임 막기가 이 값을 본다.
+        // 방 목록보다 먼저 읽어야 첫 목록부터 이어하기가 보인다. 읽지 못하면 지금 값을 그대로 쓴다.
+        await Playing.LoadAsync();
 
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)
@@ -502,6 +532,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     {
         await ResetRunner(createNew: false);
         sessions.Clear();
+        SessionsReceived = false;
         SetState(ConnectionState.Disconnected);
         SessionsChanged?.Invoke();
         PlayersChanged?.Invoke();
@@ -594,6 +625,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         runner.ProvideInput = false;  // 우리 게임은 Fusion 입력을 쓰지 않는다
         runner.AddCallbacks(this);
         sessions.Clear();
+        SessionsReceived = false;
     }
 
     private void SetState(ConnectionState state)
@@ -639,6 +671,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     private void Update()
     {
         LobbyBridge.Tick(); // 방 안이 아닐 때도 돈다 (로비 연결이 끊겨 있으면 스스로 다시 연결한다)
+
+        // 온라인으로 있는 동안(로비, 대기방, 게임) 다른 기기가 같은 계정으로 로그인했는지 몇십 초마다 확인한다 (v1.3.3 접속 규칙 1)
+        if (LobbyBridge.IsActive && !OfflineMode && Current != ConnectionState.Disconnected) Device.Tick();
 
         if (!IsInSession) return;
 
@@ -708,6 +743,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     {
         if (r != runner) return;
         sessions = new List<SessionInfo>(sessionList);
+        SessionsReceived = true;
         Add($"방 목록 갱신: {sessions.Count}개");
         SessionsChanged?.Invoke();
     }
@@ -721,6 +757,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Add("연결이 끝났습니다: " + reason);
         runner = null;
         sessions.Clear();
+        SessionsReceived = false;
         SetState(ConnectionState.Disconnected);
         SessionsChanged?.Invoke();
         PlayersChanged?.Invoke();
