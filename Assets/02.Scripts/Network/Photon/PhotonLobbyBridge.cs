@@ -403,6 +403,10 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     // notice: 화면에 띄울 안내 (이미 번역한 글). 없으면 연결 실패 안내를 띄운다
     private async Task FallbackToLocal(string reason, List<string> replay = null, string notice = null)
     {
+        // 다른 기기 로그인으로 이미 로그인 화면으로 보냈다 (LeaveForOtherDevice). 늦게 끝난 연결 시도가 혼자 하기로 바꾸지 않게 한다.
+        // (혼자 하기로 바꾸면 OfflineMode가 남아 다음 입장 때 온라인을 시도하지 않는다)
+        if (!IsActive) return;
+
         Log($"온라인에 연결하지 못해 이 PC에서 혼자 하기로 전환합니다 ({reason})");
 
         connection.OfflineMode = true; // 타이틀로 돌아갈 때까지 다시 시도하지 않는다
@@ -1019,6 +1023,18 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         Log("타이틀로 돌아가서 방과 연결을 정리합니다");
         ClearRoomState();
         await connection.Disconnect();
+    }
+
+    /// <summary>
+    /// 접속 규칙 1 (v1.3.3): 다른 기기가 같은 계정으로 나중에 로그인해서, 이 기기를 로그인 화면으로 보낸다. (LoginDevice.DisplacedDetected가 부른다)
+    /// 방장에게 나간다고 알리지 않고 연결만 끊는다. 게임 중이었다면 방장은 연결이 끊긴 사람처럼 자리를 남기고 AFK로 대신 진행한다. (게임 중 나가기와 같다)
+    /// 이 연결을 먼저 끄고(IsActive) 씬을 바꾼다. 그래야 진행 중이던 연결 재시도가 멈추고, 늦게 끝난 시도가 혼자 하기로 바꾸지 않는다.
+    /// </summary>
+    public void LeaveForOtherDevice()
+    {
+        Log("다른 기기에서 같은 계정으로 로그인했습니다. 연결을 끊고 로그인 화면으로 갑니다");
+        if (IsActive) Run(Disable(), "다른 기기 로그인");
+        SceneFlow.ToLogin(Loc.T("다른 기기에서 같은 계정으로 로그인해서 연결을 끊었어요"));
     }
 
     // ───────────── 게임 화면에서 나가기 ─────────────

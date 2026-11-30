@@ -29,6 +29,7 @@ public static class PhotonAutoStart
             // 타이틀로 돌아오면 방과 연결을 정리하고, 다음 입장 때 다시 온라인을 시도한다
             PhotonConnection connection = PhotonConnection.Instance;
             connection.OfflineMode = false;
+            connection.Device.NewLogin(); // 로그인 화면을 다시 지나면 이 기기가 나중에 로그인한 기기가 된다 (v1.3.3 접속 규칙 1)
             _ = connection.LobbyBridge.LeaveForLogin();
             return;
         }

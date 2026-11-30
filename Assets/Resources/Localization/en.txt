@@ -562,3 +562,6 @@ BBG치킨	BBG Chicken
 서버 점검이 끝났어요. 게임을 시작할 수 있어요	Server maintenance is over. You can start a game now
 새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요	A new version is out. You can't start a game until you update
 새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요	A new version is out. Only solo play is available until you update
+
+# ── 접속 규칙: 로그인은 한 기기에서만 (v1.3.3, PhotonLobbyBridge.LeaveForOtherDevice) ──
+다른 기기에서 같은 계정으로 로그인해서 연결을 끊었어요	You were signed out because this account signed in on another device
