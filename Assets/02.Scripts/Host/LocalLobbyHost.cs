@@ -283,6 +283,19 @@ public class LocalLobbyHost : IHostRequestReceiver
         Broadcast(room, LobbyMessageType.GAME_STARTED, new GameStartedBroadcast { type = "GAME_STARTED", roomId = room.Id, mapId = room.Config.mapId });
     }
 
+    /// <summary>
+    /// 게임 시작을 거절하고 방 사람 모두에게 알린다. (v1.3.2 점검 알리기)
+    /// 방장의 시작 요청을 Photon 쪽(PhotonLobbyBridge)이 점검 표시를 읽은 뒤 막을 때 쓴다. 방은 그대로 두므로 점검이 끝나면 다시 시작할 수 있다.
+    /// </summary>
+    public void RejectStart(long senderId, string code, string message)
+    {
+        Room room = RoomOf(senderId);
+        if (room == null) { SendError(senderId, "NOT_IN_ROOM", "방에 들어가 있지 않아요"); return; }
+
+        Debug.LogWarning($"[LocalLobbyHost] 게임 시작 거절 {code}: {message} ({room.Id})");
+        Broadcast(room, LobbyMessageType.LOBBY_ERROR, new LobbyErrorResponse { type = "LOBBY_ERROR", code = code, message = message });
+    }
+
     private void HandleChat(long senderId, ChatSendRequest request)
     {
         Room room = RoomOf(senderId);

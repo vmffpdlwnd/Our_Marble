@@ -28,7 +28,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public const string NetworkVersion = "5";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.2";
+    public const string CodeRevision = "11-3.3";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -68,8 +68,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public bool OfflineMode { get; set; }
 
     /// <summary>
-    /// 마지막 로비 연결에서 확인한 점검과 구버전 결과. 막혔으면 Photon에 연결하지 않았다. (로비 쪽이 이유에 맞게 혼자 하기로 안내한다)
-    /// 로비에 연결할 때마다 다시 확인한다. 방과 게임 안에서는 확인하지 않는다.
+    /// 마지막으로 확인한 점검과 구버전 결과. 로비 연결 때 막혔으면 Photon에 연결하지 않았다. (로비 쪽이 이유에 맞게 혼자 하기로 안내한다)
+    /// 로비에 연결할 때마다 다시 확인하고, 로비와 대기방에 있는 동안과 게임 시작 직전에도 다시 읽는다. (v1.3.2, RecheckMaintenanceAsync) 게임 안에서는 확인하지 않는다.
     /// </summary>
     public MaintenanceCheck Blocked { get; private set; } = MaintenanceCheck.Open;
 
@@ -483,6 +483,18 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         string json = (string)result.Data?["Data"]?[MaintenanceRules.TitleDataKey];
         return MaintenanceRules.Evaluate(json, MaintenanceRules.ParseNetworkVersion(NetworkVersion));
+    }
+
+    /// <summary>
+    /// 로비와 대기방에 있는 동안, 그리고 방장이 게임을 시작하기 직전에 점검 표시를 다시 읽는다. (v1.3.2)
+    /// 막혔으면 Blocked에도 남긴다. (혼자 하기로 바뀐 뒤 로비 헤더의 "오프라인 (점검 중)" 사유가 이 값을 본다)
+    /// 읽지 못하면 로비 연결 때와 같이 막지 않은 것으로 본다.
+    /// </summary>
+    public async Task<MaintenanceCheck> RecheckMaintenanceAsync()
+    {
+        MaintenanceCheck check = await CheckMaintenanceAsync();
+        if (check.IsBlocked) Blocked = check;
+        return check;
     }
 
     /// <summary>방에서 나가 연결을 끊는다. (로비로 돌아가려면 이어서 JoinLobby를 부른다)</summary>
