@@ -565,3 +565,6 @@ BBG치킨	BBG Chicken
 
 # ── 접속 규칙: 로그인은 한 기기에서만 (v1.3.3, PhotonLobbyBridge.LeaveForOtherDevice) ──
 다른 기기에서 같은 계정으로 로그인해서 연결을 끊었어요	You were signed out because this account signed in on another device
+
+# ── 접속 규칙: 한 사람은 게임 하나에만 (v1.3.3, PhotonLobbyBridge.BlockedByOtherGame) ──
+진행 중인 게임이 있어요. 목록의 '이어하기'로 돌아가 주세요	You have a game in progress. Tap the 'Resume' room in the list to return to it
