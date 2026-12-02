@@ -18,14 +18,14 @@ public class PlayFabProfile
 
     public const string GamesStat = "Games"; // 플레이 횟수
     public const string WinsStat = "Wins";   // 승리 횟수
-    private const string PendingKeyPrefix = "PlayFab.PendingRecord.";
+    private const string PendingKeyPrefix = "PlayFab.PendingRecord."; // v1.3.2 이하가 이 PC에 보관하던 못 올린 기록. 이제 쓰지 않고 지운다
 
     private readonly PlayFabIdentity identity;
     private readonly Action<string> log;
     private Task<bool> syncTask;
     private string syncingNickname;
 
-    // 전적 동기화: 한 번에 하나만 돌고, 도는 중에 요청이 또 오면 끝난 뒤에 한 번 더 돈다
+    // 전적 받아 오기: 한 번에 하나만 돌고, 도는 중에 요청이 또 오면 끝난 뒤에 한 번 더 돈다
     private Task<bool> recordTask;
     private bool recordDirty;
     private int lastReportedSerial = -1;
@@ -33,10 +33,10 @@ public class PlayFabProfile
     /// <summary>PlayFab에 저장된 내 표시 이름 (닉네임#끝글자). 아직 저장하지 못했으면 null</summary>
     public string DisplayName { get; private set; }
 
-    /// <summary>플레이 횟수 (아직 PlayFab에 못 올린 것도 포함)</summary>
+    /// <summary>플레이 횟수</summary>
     public int Games { get; private set; }
 
-    /// <summary>승리 횟수 (아직 PlayFab에 못 올린 것도 포함)</summary>
+    /// <summary>승리 횟수</summary>
     public int Wins { get; private set; }
 
     /// <summary>전적을 한 번이라도 받아 왔는지. false면 화면에는 "-"를 보여 준다</summary>
@@ -177,32 +177,26 @@ public class PlayFabProfile
     }
 
     // ───────────── 전적 ─────────────
+    // 전적은 호스트가 관리한다 (v1.3.3). 게임이 끝나면 방장 PC가 참가자 모두의 결과를 서버 함수로 보고하고(GameReport),
+    // 이 PC는 자기 전적을 쓰지 않고 받아 오기만 한다. (클라이언트의 통계 쓰기는 Game Manager에서 끈다)
 
     /// <summary>
-    /// 게임이 끝났을 때 결과를 기록한다. 플레이 횟수는 항상 1 늘고, 이겼으면 승리 횟수도 1 는다.
-    /// 올리지 못하면(오프라인, PlayFab 설정 등) 이 PC에 보관했다가 다음 동기화 때 올린다.
-    /// serial은 몇 번째 게임인지. 같은 게임의 결과를 두 번 기록하지 않는다. (0 이하면 구분하지 않는다)
+    /// 게임이 끝났을 때 결과를 화면에만 먼저 반영한다. 플레이 횟수는 1 늘고, 이겼으면 승리 횟수도 1 는다.
+    /// 서버에는 쓰지 않는다. 실제 기록은 방장의 보고가 서버에 남기고, 다음에 받아 올 때(로비) 서버 값으로 맞춰진다.
+    /// serial은 몇 번째 게임인지. 같은 게임을 두 번 세지 않는다. (0 이하면 구분하지 않는다)
     /// </summary>
-    public Task<bool> ReportResultAsync(bool won, int serial)
+    public void ShowResult(bool won, int serial)
     {
-        if (serial > 0 && serial == lastReportedSerial) return Task.FromResult(true);
+        if (serial > 0 && serial == lastReportedSerial) return;
         lastReportedSerial = serial;
+        if (!RecordLoaded) return;
 
-        AddPending(1, won ? 1 : 0);
-        if (RecordLoaded)
-        {
-            // 서버 응답을 기다리지 않고 화면에는 바로 반영한다
-            Games++;
-            if (won) Wins++;
-            RaiseChanged();
-        }
-        return SyncRecordAsync();
+        Games++;
+        if (won) Wins++;
+        RaiseChanged();
     }
 
-    /// <summary>
-    /// 서버의 전적을 받아 오고, 못 올린 기록이 있으면 더해서 올린다. 동시에 여러 번 불러도 한 번에 하나씩 순서대로 처리한다.
-    /// 서버에는 "더한 합계"를 쓴다. (통계의 집계 방식은 기본값인 마지막 값 덮어쓰기여야 한다. 합산으로 바꾸면 두 번 더해진다)
-    /// </summary>
+    /// <summary>서버의 전적을 받아 온다. 동시에 여러 번 불러도 한 번에 하나씩 순서대로 처리한다.</summary>
     public Task<bool> SyncRecordAsync()
     {
         if (recordTask != null && !recordTask.IsCompleted)
@@ -233,7 +227,15 @@ public class PlayFabProfile
         {
             if (!await identity.EnsureLoggedIn()) return false;
 
-            // 1) 서버의 현재 값. 아직 한 번도 기록하지 않은 통계는 목록에 없다 (0으로 본다)
+            // v1.3.2 이하가 이 PC에 보관하던 못 올린 기록은 이제 올리지 않는다 (클라이언트는 전적을 쓰지 않는다)
+            string oldPendingKey = PendingKeyPrefix + identity.CustomId;
+            if (PlayerPrefs.HasKey(oldPendingKey))
+            {
+                PlayerPrefs.DeleteKey(oldPendingKey);
+                PlayerPrefs.Save();
+            }
+
+            // 아직 한 번도 기록하지 않은 통계는 목록에 없다 (0으로 본다)
             PlayFabRest.Result read = await identity.CallAsync("/Client/GetPlayerStatistics", new { StatisticNames = new[] { GamesStat, WinsStat } });
             if (!read.Ok)
             {
@@ -253,34 +255,6 @@ public class PlayFabProfile
                 }
             }
 
-            // 2) 못 올린 기록이 있으면 더해서 올린다
-            GetPending(out int pendingGames, out int pendingWins);
-            if (pendingGames > 0 || pendingWins > 0)
-            {
-                PlayFabRest.Result write = await identity.CallAsync("/Client/UpdatePlayerStatistics", new
-                {
-                    Statistics = new[]
-                    {
-                        new { StatisticName = GamesStat, Value = games + pendingGames },
-                        new { StatisticName = WinsStat, Value = wins + pendingWins },
-                    },
-                });
-
-                if (write.Ok)
-                {
-                    games += pendingGames;
-                    wins += pendingWins;
-                    ClearPending();
-                    log($"전적을 PlayFab에 기록했습니다: 플레이 {games}회, 승리 {wins}회");
-                }
-                else
-                {
-                    log($"전적을 PlayFab에 올리지 못했습니다: {write.ErrorCode} {write.ErrorMessage}{RecordHint(write.ErrorCode)}. 이 PC에 보관했다가 다음에 다시 올립니다");
-                    games += pendingGames; // 못 올려도 화면에는 내 기록을 보여 준다
-                    wins += pendingWins;
-                }
-            }
-
             Games = games;
             Wins = wins;
             RecordLoaded = true;
@@ -292,41 +266,5 @@ public class PlayFabProfile
             log("전적을 처리하는 중 오류: " + e.Message);
             return false;
         }
-    }
-
-    private static string RecordHint(string errorCode)
-    {
-        return errorCode == "APINotEnabledForGameClientAccess"
-            ? " → PlayFab Game Manager의 Settings > API Features에서 'Allow client to post player statistics'를 켜세요"
-            : "";
-    }
-
-    // 못 올린 기록(플레이 횟수, 승리 횟수). 앱을 껐다 켜도 남도록 이 PC에 저장한다.
-    private string PendingKey => PendingKeyPrefix + identity.CustomId;
-
-    private void GetPending(out int games, out int wins)
-    {
-        games = 0;
-        wins = 0;
-        string[] parts = PlayerPrefs.GetString(PendingKey, "").Split(',');
-        if (parts.Length != 2) return;
-
-        int.TryParse(parts[0], out games);
-        int.TryParse(parts[1], out wins);
-        if (games < 0) games = 0;
-        if (wins < 0) wins = 0;
-    }
-
-    private void AddPending(int games, int wins)
-    {
-        GetPending(out int pendingGames, out int pendingWins);
-        PlayerPrefs.SetString(PendingKey, $"{pendingGames + games},{pendingWins + wins}");
-        PlayerPrefs.Save();
-    }
-
-    private void ClearPending()
-    {
-        PlayerPrefs.SetString(PendingKey, "");
-        PlayerPrefs.Save();
     }
 }

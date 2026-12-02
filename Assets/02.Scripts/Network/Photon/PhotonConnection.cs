@@ -29,7 +29,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public const string NetworkVersion = "6";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.5";
+    public const string CodeRevision = "11-3.6";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -156,6 +156,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 다른 기기가 같은 계정으로 나중에 로그인했다. 로비, 대기방, 게임 어디에 있든 연결을 끊고 로그인 화면으로 간다.
         Device.DisplacedDetected += LobbyBridge.LeaveForOtherDevice;
+
+        // 전적은 호스트가 관리한다 (v1.3.3). 이 PC의 호스트가 게임을 끝내면 참가자 모두의 결과를 서버 함수에 보고한다.
+        HostGameService.GameEnded += state => GameReport.OnHostGameEnded(state, Add);
     }
 
     // ───────────── 상태 조회 ─────────────

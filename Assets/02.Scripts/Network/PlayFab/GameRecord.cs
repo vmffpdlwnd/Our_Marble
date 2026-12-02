@@ -1,18 +1,18 @@
 /// <summary>
-/// 전적을 기록하고 보여 주는 글자를 만드는 짧은 도우미. 화면(UIManager, LobbyManager)이 부른다.
+/// 전적을 화면에 반영하고 보여 주는 글자를 만드는 짧은 도우미. 화면(UIManager, LobbyManager)이 부른다.
 /// </summary>
 public static class GameRecord
 {
     /// <summary>
-    /// 게임 결과를 기록한다. 결과 창이 뜰 때 한 번 부른다.
-    /// 게임 로비를 Photon에 연결해 쓰는 중(PlayFab에 로그인된 상태)일 때만 기록하고, 혼자 하기에서는 아무것도 하지 않는다.
+    /// 게임 결과를 내 전적 화면에 먼저 반영한다. 결과 창이 뜰 때 한 번 부른다.
+    /// 서버 기록은 방장이 참가자 모두의 결과를 보고해서 남긴다 (v1.3.3, GameReport). 혼자 하기에서는 아무것도 하지 않는다.
     /// </summary>
     public static void Report(bool won)
     {
         PhotonConnection photon = PhotonConnection.Instance;
         if (!photon.LobbyBridge.IsActive) return;
 
-        _ = photon.Profile.ReportResultAsync(won, photon.GameBridge.GameSerial);
+        photon.Profile.ShowResult(won, photon.GameBridge.GameSerial);
     }
 
     /// <summary>

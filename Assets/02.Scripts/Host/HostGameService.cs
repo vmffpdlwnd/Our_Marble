@@ -23,6 +23,12 @@ using UnityEngine;
 /// </summary>
 public class HostGameService : IHostRequestReceiver
 {
+    /// <summary>
+    /// 이 PC의 호스트가 게임을 끝냈다 (등수를 매긴 뒤). 전적 보고(GameReport)가 듣는다. (v1.3.3)
+    /// 호스트는 네트워크를 모르므로, 끝났다는 것만 알리고 누구에게 어떻게 보고할지는 듣는 쪽이 정한다.
+    /// </summary>
+    public static event Action<GameState> GameEnded;
+
     private const int IslandTurns = GameRules.IslandTurns; // GameManager.IslandTurns와 같아야 한다 (무인도 영업정지 턴 수)
 
     private readonly Action<long, GameMessageType, string> deliver;
@@ -211,6 +217,7 @@ public class HostGameService : IHostRequestReceiver
             HostId = room.hostId,
             MaxPlayers = room.maxPlayers,
             RoomName = room.roomName,
+            GameKey = Guid.NewGuid().ToString("N"), // 판 번호 (전적 보고가 같은 판을 두 번 세지 않게)
         };
 
         Debug.Log($"[HostGameService] 게임 생성: 방 {roomId}, {players.Count}명, 땅 {properties.Count}개, 시작 자금 {config.startMoney}");
@@ -716,6 +723,7 @@ public class HostGameService : IHostRequestReceiver
         if (!GameRules.EndGame(state, gameData)) return;
 
         Debug.Log($"[HostGameService] 게임 종료: {reason}");
+        GameEnded?.Invoke(state);
 
         // 방을 대기 상태로 되돌린다. 방 모두에게 가는 ROOM_UPDATED는 로비로 돌아갈 때까지 큐에 남아 있다가 처리된다.
         LocalLobbyHost.Instance.FinishGame(roomId);
