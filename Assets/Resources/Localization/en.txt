@@ -44,7 +44,7 @@
 이미 있는 이메일이라 비밀번호를 정하는 메일을 보냈어요. 정한 비밀번호(이미 있다면 그 비밀번호)로 로그인해 주세요. 메일은 영어로 오고 안 보이면 스팸함을 확인해 주세요.	This email already exists, so we sent a password email. Log in with the password you set (or the one you already have). The email is in English; check your spam folder if you don't see it.
 이미 있는 이메일이에요. 비밀번호를 정하는 메일을 보냈어요	This email already exists. We sent a password email
 이미 있는 이메일이에요. 메일을 보내지 못했으니 메일 다시 보내기를 눌러 주세요	This email already exists. We couldn't send the email, so press Resend email
-처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 연결한 이메일은 바꿀 수 없으니 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.	If you're new, enter only your email and press 'Email verify'. A linked email can't be changed, so check the address carefully. If you've already signed up, also enter your password and log in.
+처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 이메일은 나중에 '내 계정'에서 바꿀 수 있지만 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.	If you're new, enter only your email and press 'Email verify'. You can change it later in 'My account', but check the address carefully. If you've already signed up, also enter your password and log in.
 메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목은 Our Marble account recovery예요. 안 보이면 스팸함을 확인해 주세요.	Set your password from the link in the email, then enter it here. The email subject is 'Our Marble account recovery'. Check your spam folder if you don't see it.
 이메일 인증	Email verify
 가입 완료	Complete sign-up
@@ -61,7 +61,6 @@
 이미 이메일이 연결된 계정이에요. 로그아웃한 뒤 다시 해 주세요	This account already has an email linked. Log out and try again
 
 # ── 이메일 계정 카드 (AccountCards) ──
-로그아웃 ({0})	Log out ({0})
 로그아웃했어요	You're logged out
 로그인했어요	You're logged in
 이 기기에서 쓰던 계정의 기록은 사라지고 이메일 계정으로 바뀌어요. 계속하려면 로그인을 한 번 더 눌러 주세요	The record of the account used on this device will be lost and replaced by your email account. Press Log in once more to continue
@@ -568,3 +567,21 @@ BBG치킨	BBG Chicken
 
 # ── 접속 규칙: 한 사람은 게임 하나에만 (v1.3.3, PhotonLobbyBridge.BlockedByOtherGame) ──
 진행 중인 게임이 있어요. 목록의 '이어하기'로 돌아가 주세요	You have a game in progress. Tap the 'Resume' room in the list to return to it
+
+# ── 내 계정 카드: 로그아웃과 이메일 변경 (v1.3.3, SignupRules, AccountCards, PlayFabIdentity.ChangeEmailAsync) ──
+내 계정 ({0})	My account ({0})
+내 계정	My account
+지금 이메일은 {0}이에요. 새 이메일을 넣고 '이메일 변경'을 누르면 계정을 옮겨요. 닉네임과 전적은 이어지고, 비밀번호는 새 이메일로 온 메일에서 다시 정해요.	Your email is {0}. Enter a new email and press 'Change email' to move your account. Your nickname and record carry over; set a new password from the email sent to the new address.
+로그아웃	Log out
+이메일 변경	Change email
+바꾸면 옛 이메일로는 로그인할 수 없고, 진행 중인 게임에는 다시 들어갈 수 없어요. 전적을 옮기다 문제가 생길 수도 있어요. 계속하려면 한 번 더 눌러 주세요	After changing, you can't log in with the old email or rejoin a game in progress, and moving your record may run into problems. Press again to continue
+지금 쓰는 이메일과 같아요	That's the email you're using now
+사용 중인 이메일이에요	This email is already in use
+이메일이 연결된 계정만 이메일을 바꿀 수 있어요	Only accounts with a linked email can change it
+이메일을 바꾼 계정이에요. 바꾼 이메일로 로그인해 주세요	This account's email was changed. Log in with the new email
+지금은 새 계정을 만들 수 없어요	New accounts can't be created right now
+변경했어요. 메일을 확인해 주세요	Changed. Please check your email
+이메일은 바꿨지만 메일을 보내지 못했어요. 다른 기기에서 로그인하려면 비밀번호 찾기로 메일을 다시 받아 주세요	Your email was changed, but the email couldn't be sent. To log in on another device, use Forgot password to get it again
+이 기기에서 자동 로그인을 연결하지 못했어요. 다음에 실행하면 새 이메일로 로그인해 주세요	Couldn't set up auto login on this device. Next time, log in with the new email
+지금은 이메일을 바꿀 수 없어요. 잠시 뒤에 다시 해 주세요	You can't change your email right now. Please try again later
+이메일을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요	Couldn't change your email. Please try again later

@@ -65,6 +65,12 @@ public static class AccountRules
             case "AccountBanned": return "이용이 제한된 계정이에요";
             case "AccountAlreadyLinked": return "이미 이메일이 연결된 계정이에요";
             case "OTHER_ACCOUNT": return "이 이메일은 다른 계정에 연결돼 있어요";
+            case "EMAIL_IN_USE": return "사용 중인 이메일이에요"; // 이메일 변경 (v1.3.3)
+            case "NO_EMAIL": return "이메일이 연결된 계정만 이메일을 바꿀 수 있어요";
+            case "MOVED": return "이메일을 바꾼 계정이에요. 바꾼 이메일로 로그인해 주세요";
+            case "PlayerCreationDisabled": return "지금은 새 계정을 만들 수 없어요";
+            case "SERVER_UNAVAILABLE": return "지금은 이메일을 바꿀 수 없어요. 잠시 뒤에 다시 해 주세요";
+            case "MOVE_FAILED": return "이메일을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요";
             case "NoContactEmailAddressFound": return "이 이메일로 가입된 계정이 없어요";
             case "EmailRecipientBlacklisted": return "이 이메일로는 메일을 보낼 수 없어요";
             case "SmtpAddonNotEnabled": return "메일 발송 설정이 아직 준비되지 않았어요";

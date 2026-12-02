@@ -61,7 +61,7 @@ public static class SignupRules
     public const string ExistingMailSentMessage = "이미 있는 이메일이에요. 비밀번호를 정하는 메일을 보냈어요";
     public const string ExistingMailFailedMessage = "이미 있는 이메일이에요. 메일을 보내지 못했으니 메일 다시 보내기를 눌러 주세요";
 
-    public const string LoginHint = "처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 연결한 이메일은 바꿀 수 없으니 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.";
+    public const string LoginHint = "처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 이메일은 나중에 '내 계정'에서 바꿀 수 있지만 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.";
     public const string PendingHint = "메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목은 Our Marble account recovery예요. 안 보이면 스팸함을 확인해 주세요.";
 
     public const string LoginLabel = "로그인";
@@ -83,4 +83,13 @@ public static class SignupRules
     public const string NewAccountWarning = "지금 계정의 기록은 이 기기에서 사라져요. 계속하려면 한 번 더 눌러 주세요";
     public const string NewAccountDone = "새 계정으로 시작했어요";
     public const string AlreadyHasEmailMessage = "이미 이메일이 연결된 계정이에요. 로그아웃한 뒤 다시 해 주세요";
+
+    // ───────────── 내 계정 카드: 로그아웃과 이메일 변경 (v1.3.3) ─────────────
+
+    public const string EntryAccountLabel = "내 계정 ({0})"; // {0}: 지금 이메일 (줄인 것)
+    public const string AccountTitle = "내 계정";
+    public const string AccountHint = "지금 이메일은 {0}이에요. 새 이메일을 넣고 '이메일 변경'을 누르면 계정을 옮겨요. 닉네임과 전적은 이어지고, 비밀번호는 새 이메일로 온 메일에서 다시 정해요.";
+    public const string LogoutLabel = "로그아웃";
+    public const string ChangeEmailLabel = "이메일 변경";
+    public const string ChangeEmailWarning = "바꾸면 옛 이메일로는 로그인할 수 없고, 진행 중인 게임에는 다시 들어갈 수 없어요. 전적을 옮기다 문제가 생길 수도 있어요. 계속하려면 한 번 더 눌러 주세요";
 }

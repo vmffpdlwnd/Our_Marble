@@ -19,6 +19,8 @@ using UnityEngine.UI;
 /// 비밀번호를 정하는 메일을 보낸 뒤 로그인으로 이어 준다.
 /// 1단계와 2단계 사이에 앱을 닫아도 타이틀 링크가 "가입 이어서 하기"로 보여서 이어 갈 수 있다.
 /// "로그인"은 이미 가입한 계정으로 바꾸는 것이다.
+/// 이메일 계정이면 타이틀 링크가 "내 계정"이 되고, 같은 카드에서 로그아웃과 이메일 변경(v1.3.3)을 한다.
+/// 이메일 변경은 새 계정 생성 → 데이터 넘김 → 옛 계정 삭제다. 데이터 넘김과 삭제는 서버 함수가 한다. (PlayFabIdentity.ChangeEmailAsync)
 ///
 /// 카드의 글자(제목, 안내, 버튼 이름)는 코드가 바꾼다. 씬의 글자는 그대로 둬도 된다.
 /// </summary>
@@ -39,6 +41,7 @@ public class AccountCards : MonoBehaviour
     {
         Login,         // 이메일과 비밀번호로 로그인 / 처음이면 이메일 인증(1단계)
         SignupPending, // 1단계를 마쳤고 정한 비밀번호를 입력해 가입을 끝낸다(2단계)
+        Account,       // 이메일 계정: 로그아웃, 이메일 변경 (v1.3.3)
     }
 
     private Transform titleCard;
@@ -61,6 +64,7 @@ public class AccountCards : MonoBehaviour
     private bool busy;
     private bool loginConfirmed;      // 익명 계정에서 로그인하면 사라진다는 안내를 한 번 보여 줬는지
     private bool newAccountConfirmed; // 가입 중인 계정을 버리고 새 계정으로 시작한다는 안내를 한 번 보여 줬는지
+    private bool changeConfirmed;     // 이메일을 바꾸면 옛 이메일로 로그인할 수 없다는 안내를 한 번 보여 줬는지
 
     /// <summary>카드를 연결한다. 하나도 못 찾으면 false (이 기능은 꺼진다)</summary>
     public bool Init(Transform canvas, Transform titleCardTransform, TMP_InputField nicknameInput, System.Action<string> toastAction)
@@ -105,12 +109,16 @@ public class AccountCards : MonoBehaviour
         BuildHeader();
 
         emailLoginButton.onClick.AddListener(OnEmailLoginButton);
-        loginButton.onClick.AddListener(() => _ = (mode == CardMode.SignupPending ? CompleteSignupAsync() : LoginAsync()));
-        signupButton.onClick.AddListener(() => _ = (mode == CardMode.SignupPending ? NewAccountAsync() : StartSignupAsync()));
+        loginButton.onClick.AddListener(OnLoginButton);
+        signupButton.onClick.AddListener(OnSignupButton);
         if (forgotButton != null) forgotButton.onClick.AddListener(() => _ = ForgotAsync());
         if (backButton != null) backButton.onClick.AddListener(CloseLoginCard);
 
-        emailInput.onSubmit.AddListener(_ => passwordInput.ActivateInputField()); // 엔터: 비밀번호 칸으로
+        emailInput.onSubmit.AddListener(_ =>
+        {
+            if (mode == CardMode.Account) _ = ChangeEmailAsync(); // 엔터: 내 계정 카드에서는 이메일 변경 (비밀번호 칸이 없다)
+            else passwordInput.ActivateInputField();              // 엔터: 비밀번호 칸으로
+        });
         passwordInput.onSubmit.AddListener(text => { _ = (mode == CardMode.SignupPending ? CompleteSignupAsync() : LoginAsync()); }); // 엔터: 로그인, 가입 중이면 가입 완료
 
         if (saveEmailToggle != null) saveEmailToggle.SetIsOnWithoutNotify(PlayerPrefs.GetInt(SaveEmailKey, 1) == 1);
@@ -226,12 +234,20 @@ public class AccountCards : MonoBehaviour
             return;
         }
 
-        if (identity.HasEmail)
-        {
-            Logout();
-            return;
-        }
-        OpenLoginCard(CardMode.Login);
+        OpenLoginCard(identity.HasEmail ? CardMode.Account : CardMode.Login);
+    }
+
+    // 카드 아래쪽 두 버튼: 모드에 따라 하는 일이 다르다
+    private void OnLoginButton()
+    {
+        if (mode == CardMode.Account) Logout();
+        else _ = mode == CardMode.SignupPending ? CompleteSignupAsync() : LoginAsync();
+    }
+
+    private void OnSignupButton()
+    {
+        if (mode == CardMode.Account) _ = ChangeEmailAsync();
+        else _ = mode == CardMode.SignupPending ? NewAccountAsync() : StartSignupAsync();
     }
 
     private void OpenLoginCard(CardMode openMode)
@@ -264,9 +280,27 @@ public class AccountCards : MonoBehaviour
         existingEmail = existing && newMode == CardMode.Login;
         loginConfirmed = false;
         newAccountConfirmed = false;
+        changeConfirmed = false;
         passwordInput.SetTextWithoutNotify("");
 
         bool pending = newMode == CardMode.SignupPending;
+        bool account = newMode == CardMode.Account;
+
+        // 내 계정 카드에는 비밀번호 칸, 이메일 저장, 비밀번호 찾기가 없다 (새 이메일만 넣는다)
+        passwordInput.gameObject.SetActive(!account);
+        if (saveEmailToggle != null) saveEmailToggle.gameObject.SetActive(!account);
+        if (forgotButton != null) forgotButton.gameObject.SetActive(!account);
+
+        if (account)
+        {
+            SetText(titleText, SignupRules.AccountTitle);
+            if (hintText != null) Loc.Bind(hintText, SignupRules.AccountHint, AccountRules.ShortenEmail(identity.Email, EmailMaxChars));
+            SetText(loginLabel, SignupRules.LogoutLabel);
+            SetText(signupLabel, SignupRules.ChangeEmailLabel);
+            emailInput.interactable = true;
+            emailInput.SetTextWithoutNotify("");
+            return;
+        }
 
         SetText(titleText, pending ? SignupRules.PendingTitle : existingEmail ? SignupRules.ExistingTitle : SignupRules.LoginTitle);
         SetText(hintText, pending ? SignupRules.PendingHint : existingEmail ? SignupRules.ExistingHint : SignupRules.LoginHint);
@@ -292,6 +326,7 @@ public class AccountCards : MonoBehaviour
     private void FocusFirstInput()
     {
         if (mode == CardMode.SignupPending) { passwordInput.ActivateInputField(); return; }
+        if (mode == CardMode.Account) { emailInput.ActivateInputField(); return; }
         (string.IsNullOrEmpty(emailInput.text) ? emailInput : passwordInput).ActivateInputField();
     }
 
@@ -335,15 +370,55 @@ public class AccountCards : MonoBehaviour
         if (PendingStateNow() == SignupRules.PendingState.Stale) ClearPending();
 
         if (IsPending()) Loc.Bind(emailLoginLabel, SignupRules.EntryPendingLabel);
-        else if (identity.HasEmail) Loc.Bind(emailLoginLabel, "로그아웃 ({0})", AccountRules.ShortenEmail(identity.Email, EmailMaxChars));
+        else if (identity.HasEmail) Loc.Bind(emailLoginLabel, SignupRules.EntryAccountLabel, AccountRules.ShortenEmail(identity.Email, EmailMaxChars));
         else Loc.Bind(emailLoginLabel, SignupRules.EntryLoginLabel);
     }
 
     // 로그아웃하면 이 기기는 새 익명 계정으로 시작한다. (이메일 계정은 이메일로 로그인해서 다시 쓸 수 있다)
     private void Logout()
     {
+        if (busy) return;
+
         identity.ResetIdentity();
+        CloseLoginCard();
         showToast("로그아웃했어요");
+    }
+
+    // 이메일 변경 (v1.3.3): 새 이메일로 계정을 옮긴다. 옛 이메일로는 로그인할 수 없게 되므로 한 번 알려 주고, 한 번 더 누르면 진행한다.
+    private async Task ChangeEmailAsync()
+    {
+        if (busy) return;
+
+        string problem = AccountRules.CheckEmail(emailInput.text);
+        if (problem != null) { Fail(problem); return; }
+
+        if (!changeConfirmed)
+        {
+            changeConfirmed = true;
+            showToast(SignupRules.ChangeEmailWarning);
+            return;
+        }
+
+        SetBusy(true);
+        try
+        {
+            string email = emailInput.text.Trim();
+            AccountResult result = await identity.ChangeEmailAsync(email);
+            if (!result.Ok)
+            {
+                changeConfirmed = false; // 고쳐서 다시 누를 때 다시 알린다
+                Fail(result.Message);
+                return;
+            }
+
+            SaveEmailIfWanted(email);
+            loginCard.gameObject.SetActive(false);
+            titleCard.gameObject.SetActive(true);
+            titleNicknameInput.ActivateInputField();
+            RefreshEntryButton();
+            showToast(result.Message);
+        }
+        finally { SetBusy(false); }
     }
 
     // ───────────── 로그인, 가입, 비밀번호 찾기 ─────────────
