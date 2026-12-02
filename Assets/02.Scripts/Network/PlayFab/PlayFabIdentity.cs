@@ -478,6 +478,13 @@ public class PlayFabIdentity
                 return AccountResult.Fail(result.ErrorCode, AccountRules.MessageFor(result.ErrorCode));
             }
 
+            // 이메일을 바꿔 새 계정으로 옮긴 옛 계정이면(v1.3.3) 그 계정으로 바꾸지 않는다. 서버가 옛 계정을 다 지우기 전까지는 옛 이메일로 로그인 자체는 된다.
+            if (await IsMovedAccountAsync((string)result.Data?["SessionTicket"]))
+            {
+                log("이메일을 바꾼 옛 계정이라 로그인하지 않습니다");
+                return AccountResult.Fail("MOVED", AccountRules.MessageFor("MOVED"));
+            }
+
             // 성공한 응답만 받아들인다. 응답이 이상하면 지금 세션을 그대로 둔다.
             string oldTicket = sessionTicket, oldId = PlayFabId; bool oldNew = NewlyCreated; float oldAt = loggedInAt;
             if (!AcceptLogin(result.Data))
@@ -509,6 +516,183 @@ public class PlayFabIdentity
             log("이메일 로그인 중 오류: " + e.Message);
             return AccountResult.Fail("ERROR", "처리하지 못했어요");
         }
+    }
+
+    // ───────────── 이메일 변경 (v1.3.3) ─────────────
+
+    /// <summary>
+    /// 이메일 변경을 맡는 서버 함수(CloudScript)의 이름. v1.3.3 4번에서 올린다.
+    ///   { check: true }          준비됐는지만 묻는다. 돌려주는 값: { ok: true }
+    ///   { newTicket: "..." }     새 계정의 세션 티켓으로 새 계정이 부른 사람의 것인지 확인하고, 부른 사람(옛 계정)의 전적을 새 계정에 넘긴다.
+    ///                            그다음 옛 계정에 옮겨 간 표시(MovedToKey, 읽기 전용 계정 데이터)를 남기고 옛 계정을 지운다. 돌려주는 값: { ok: true }
+    /// </summary>
+    public const string MoveAccountFunction = "moveAccount";
+
+    /// <summary>이메일을 바꿔 옮겨 간 옛 계정에 서버가 남기는 표시(읽기 전용 계정 데이터). 값은 새 계정의 PlayFab ID다</summary>
+    public const string MovedToKey = "MovedTo";
+
+    // 새 계정을 만들었지만 옮기기를 끝내지 못했을 때, 같은 이메일로 다시 하면 그 계정을 다시 쓰려고 이 기기에 남기는 값 (이메일 \n 임시 비밀번호)
+    private const string PendingChangeKey = "Account.PendingEmailChange";
+
+    /// <summary>
+    /// 이메일을 바꾼다. PlayFab에는 로그인 이메일을 바꾸는 API가 없어서 새 계정 생성 → 데이터 넘김 → 옛 계정 삭제로 바꾼다. (기획서 "이메일 변경")
+    ///   1. 다른 계정이 쓰는 이메일이면 바꾸지 않는다. ("사용 중인 이메일이에요")
+    ///   2. 서버 함수가 준비됐는지 묻는다. 없거나 실패하면 바꾸지 않는다. (서버 함수는 4번에서 올린다)
+    ///   3. 새 이메일과 아무도 모르는 임시 비밀번호로 새 계정을 만든다. (가입 1단계와 같은 방식)
+    ///   4. 옛 계정의 세션으로 서버 함수를 불러 데이터 넘김과 옛 계정 삭제를 맡긴다. 실패하면 바꾸지 않는다.
+    ///   5. 이 기기를 새 계정에 연결하고 새 계정으로 바꾼 뒤, 새 이메일로 비밀번호를 정하는 메일을 보낸다.
+    /// 3에서 만든 새 계정은 4가 실패해도 남아서 그 이메일을 쓰고 있다. 그래서 이메일과 임시 비밀번호를 이 기기에 남겨 두고,
+    /// 같은 이메일로 다시 하면 새로 만들지 않고 그 계정으로 이어 간다. (남겨 두지 않으면 "사용 중인 이메일"이 되어 다시 할 수 없다)
+    /// 닉네임은 로비에 들어갈 때 새 계정에 다시 저장된다. 진행 중이던 게임에는 다시 들어갈 수 없다. (재접속은 계정 ID로 알아본다)
+    /// </summary>
+    public async Task<AccountResult> ChangeEmailAsync(string newEmail)
+    {
+        string problem = AccountRules.CheckEmail(newEmail);
+        if (problem != null) return AccountResult.Invalid(problem);
+
+        try
+        {
+            if (!await EnsureLoggedIn()) return AccountResult.Fail("NOT_LOGGED_IN", AccountRules.MessageFor("NOT_LOGGED_IN"));
+            if (!HasEmail) return AccountResult.Fail("NO_EMAIL", AccountRules.MessageFor("NO_EMAIL"));
+
+            string email = newEmail.Trim();
+            if (SignupRules.SameEmail(email, Email)) return AccountResult.Invalid("지금 쓰는 이메일과 같아요");
+
+            string pendingPassword = PendingChangePassword(email); // 전에 이 이메일로 만들다 만 새 계정의 임시 비밀번호. 없으면 null
+
+            // 1) 다른 계정이 쓰는 이메일인지. 없으면 PlayFab이 AccountNotFound로 답한다. (전에 만들다 만 내 새 계정이면 막지 않는다)
+            // 연결 문제가 아닌 다른 오류면 계속한다. 새 계정을 만들 때 PlayFab이 한 번 더 막아 준다 (EmailAddressNotAvailable)
+            if (pendingPassword == null)
+            {
+                PlayFabRest.Result lookup = await CallAsync("/Client/GetAccountInfo", new { Email = email });
+                if (lookup.Ok) return AccountResult.Fail("EMAIL_IN_USE", AccountRules.MessageFor("EMAIL_IN_USE"));
+                if (lookup.ErrorCode == "NETWORK" || lookup.ErrorCode == "TIMEOUT" || lookup.ErrorCode == "NOT_LOGGED_IN")
+                    return AccountResult.Fail(lookup.ErrorCode, AccountRules.MessageFor(lookup.ErrorCode));
+                if (lookup.ErrorCode != "AccountNotFound") log($"이메일 변경: 새 이메일을 미리 확인하지 못했지만 계속합니다 ({lookup.ErrorCode})");
+            }
+
+            // 2) 서버 함수가 준비됐는지. 새 계정을 만들기 전에 물어서, 준비되지 않았으면 아무것도 바꾸지 않는다
+            if (!await CallMoveAccountAsync(new { check = true }, "준비 확인"))
+                return AccountResult.Fail("SERVER_UNAVAILABLE", AccountRules.MessageFor("SERVER_UNAVAILABLE"));
+
+            // 3) 새 계정. 전에 만들다 만 계정이 있으면 그 계정으로 로그인해서 이어 간다
+            PlayFabRest.Result created = pendingPassword != null
+                ? await PlayFabRest.PostAsync("/Client/LoginWithEmailAddress", new { TitleId = PlayFabConfig.TitleId, Email = email, Password = pendingPassword }, null, RequestTimeoutSeconds)
+                : await RegisterForChangeAsync(email);
+            if (!created.Ok)
+            {
+                log($"이메일 변경: 새 계정을 만들지 못했습니다 ({created.ErrorCode}){Hint(created.ErrorCode, null)}");
+                if (pendingPassword != null) ClearPendingChange(); // 남겨 둔 값이 맞지 않는다 (그사이 비밀번호를 바꿨거나 계정이 없어졌다)
+                return created.ErrorCode == "EmailAddressNotAvailable" || created.ErrorCode == "InvalidEmailOrPassword"
+                    ? AccountResult.Fail("EMAIL_IN_USE", AccountRules.MessageFor("EMAIL_IN_USE"))
+                    : AccountResult.Fail(created.ErrorCode, AccountRules.MessageFor(created.ErrorCode));
+            }
+
+            string newTicket = (string)created.Data?["SessionTicket"];
+            string newId = (string)created.Data?["PlayFabId"];
+            if (string.IsNullOrEmpty(newTicket) || string.IsNullOrEmpty(newId))
+                return AccountResult.Fail("BAD_RESPONSE", "처리하지 못했어요");
+
+            // 4) 데이터 넘김과 옛 계정 삭제. 옛 계정의 세션으로 불러야 한다 (서버는 부른 사람의 계정만 지운다)
+            if (!await CallMoveAccountAsync(new { newTicket }, "옮기기"))
+                return AccountResult.Fail("MOVE_FAILED", AccountRules.MessageFor("MOVE_FAILED"));
+            ClearPendingChange();
+
+            // 5) 이 기기의 사용자 값을 새 계정에 연결한다. (다음 실행부터 새 계정으로 자동 로그인된다)
+            PlayFabRest.Result link = await PlayFabRest.PostAsync("/Client/LinkCustomID", new { CustomId = CustomId, ForceLink = true }, newTicket, RequestTimeoutSeconds);
+            string warning = null;
+            if (!link.Ok)
+            {
+                log($"이메일 변경: 이 기기를 새 계정에 연결하지 못했습니다 ({link.ErrorCode})");
+                warning = "이 기기에서 자동 로그인을 연결하지 못했어요. 다음에 실행하면 새 이메일로 로그인해 주세요";
+            }
+
+            if (!AcceptLogin(created.Data)) return AccountResult.Fail("BAD_RESPONSE", "처리하지 못했어요");
+            HasEmail = true;
+            Email = email;
+            AccountInfoLoaded = true;
+            ServerDisplayName = null;
+            log($"이메일을 바꿨습니다. 새 계정 {newId}로 옮겼고, 서버가 옛 계정을 지웁니다");
+            Changed?.Invoke();
+            AccountChanged?.Invoke();
+
+            // 새 이메일로 비밀번호를 정하는 메일
+            AccountResult mail = await RequestPasswordResetAsync(email);
+            if (!mail.Ok)
+            {
+                log($"이메일 변경: 메일을 보내지 못했습니다 ({mail.ErrorCode})");
+                return AccountResult.Success(warning ?? "이메일은 바꿨지만 메일을 보내지 못했어요. 다른 기기에서 로그인하려면 비밀번호 찾기로 메일을 다시 받아 주세요");
+            }
+            return AccountResult.Success(warning ?? "변경했어요. 메일을 확인해 주세요");
+        }
+        catch (Exception e)
+        {
+            log("이메일 변경 중 오류: " + e.Message);
+            return AccountResult.Fail("ERROR", "처리하지 못했어요");
+        }
+    }
+
+    // 새 계정을 만든다. 만들면 이메일과 임시 비밀번호를 이 기기에 남긴다 (옮기기를 끝내지 못하면 다시 할 때 이어 가려고)
+    private async Task<PlayFabRest.Result> RegisterForChangeAsync(string email)
+    {
+        string password = SignupRules.NewTemporaryPassword();
+        PlayFabRest.Result result = await PlayFabRest.PostAsync("/Client/RegisterPlayFabUser",
+            new { TitleId = PlayFabConfig.TitleId, Email = email, Password = password, RequireBothUsernameAndEmail = false },
+            null, RequestTimeoutSeconds);
+
+        if (result.Ok)
+        {
+            PlayerPrefs.SetString(PendingChangeKey, email + "\n" + password);
+            PlayerPrefs.Save();
+        }
+        return result;
+    }
+
+    // 전에 이 이메일로 만들다 만 새 계정의 임시 비밀번호. 없거나 다른 이메일이면 null
+    private static string PendingChangePassword(string email)
+    {
+        string[] saved = PlayerPrefs.GetString(PendingChangeKey, "").Split(new[] { '\n' }, 2);
+        return saved.Length == 2 && SignupRules.SameEmail(saved[0], email) ? saved[1] : null;
+    }
+
+    private static void ClearPendingChange()
+    {
+        PlayerPrefs.DeleteKey(PendingChangeKey);
+        PlayerPrefs.Save();
+    }
+
+    // 서버 함수 moveAccount를 지금 계정(옛 계정)의 세션으로 부른다. 서버가 { ok: true }로 답했을 때만 true
+    private async Task<bool> CallMoveAccountAsync(object parameter, string step)
+    {
+        PlayFabRest.Result result = await CallAsync("/Client/ExecuteCloudScript",
+            new { FunctionName = MoveAccountFunction, FunctionParameter = parameter, GeneratePlayStreamEvent = false });
+        if (!result.Ok)
+        {
+            log($"이메일 변경({step}): 서버 함수를 부르지 못했습니다 ({result.ErrorCode})");
+            return false;
+        }
+
+        // 함수가 없거나 함수 안에서 오류가 나도 호출 자체는 성공으로 오고, 오류는 Error에 담긴다
+        Newtonsoft.Json.Linq.JToken error = result.Data?["Error"];
+        if (error != null && error.Type != Newtonsoft.Json.Linq.JTokenType.Null)
+        {
+            log($"이메일 변경({step}): 서버 함수가 실패했습니다 ({(string)error["Error"]} {(string)error["Message"]})");
+            return false;
+        }
+
+        bool ok = (bool?)result.Data?["FunctionResult"]?["ok"] ?? false;
+        if (!ok) log($"이메일 변경({step}): 서버 함수가 ok로 답하지 않았습니다");
+        return ok;
+    }
+
+    // 방금 로그인한 계정이 이메일을 바꿔 옮겨 간 옛 계정인지. (서버가 지우기 전까지는 옛 이메일로 로그인이 된다)
+    // 그 계정의 세션 티켓으로 읽기 전용 계정 데이터의 MovedTo를 읽는다. 읽지 못하면 false
+    private async Task<bool> IsMovedAccountAsync(string ticket)
+    {
+        if (string.IsNullOrEmpty(ticket)) return false;
+
+        PlayFabRest.Result result = await PlayFabRest.PostAsync("/Client/GetUserReadOnlyData", new { Keys = new[] { MovedToKey } }, ticket, RequestTimeoutSeconds);
+        return result.Ok && !string.IsNullOrEmpty((string)result.Data?["Data"]?[MovedToKey]?["Value"]);
     }
 
     /// <summary>비밀번호를 다시 정할 수 있는 링크를 이메일로 보낸다. (로그인하지 않은 상태에서도 쓴다)</summary>
