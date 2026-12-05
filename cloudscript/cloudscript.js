@@ -15,6 +15,7 @@
 var GAMES_STAT = "Games";   // 플레이 횟수 (PlayFabProfile.GamesStat)
 var WINS_STAT = "Wins";     // 승리 횟수 (PlayFabProfile.WinsStat)
 var MAX_PLAYERS = 4;        // 한 판의 최대 인원 (LocalLobbyHost.MaxPlayersLimit)
+var MIN_PLAYERS = 2;        // 기록하는 판의 최소 사람 수. 사람이 1명이면 봇전이라 기록하지 않는다 (GameRecord.MinHumans)
 var LAST_REPORT_KEY = "LastReportedGame"; // 호스트가 마지막으로 보고한 판 (부른 사람의 내부 데이터)
 var MOVED_TO_KEY = "MovedTo";             // 이메일을 바꿔 옮겨 간 옛 계정의 표시 (PlayFabIdentity.MovedToKey)
 var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 키의 이름
@@ -22,7 +23,7 @@ var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 �
 // ───────────── 전적 보고 (v1.3.3 4번) ─────────────
 //
 // 게임이 끝나면 호스트(방장 PC)가 참가자 모두의 결과를 한 번에 보고한다. (GameReport.cs)
-// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", won: true|false }, ... ] }  (봇은 넣지 않는다)
+// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", won: true|false }, ... ] }  (봇은 넣지 않는다. 사람이 2명 이상이어야 한다)
 // 돌려주는 값: { ok: true, recorded: 기록한 사람 수 } 또는 { ok: true, duplicate: true } (이미 보고한 판)
 //
 // 지금은 호스트가 보낸 결과를 믿는다. 호스트가 결과를 꾸미는 것은 v1.3.3 7번(맞대조)에서 막는다.
@@ -31,7 +32,8 @@ handlers.reportGame = function (args) {
     var players = args && args.players;
 
     if (typeof gameKey !== "string" || gameKey.length < 1 || gameKey.length > 64) return fail("BAD_GAME_KEY");
-    if (!Array.isArray(players) || players.length < 1 || players.length > MAX_PLAYERS) return fail("BAD_PLAYERS");
+    if (!Array.isArray(players) || players.length > MAX_PLAYERS) return fail("BAD_PLAYERS");
+    if (players.length < MIN_PLAYERS) return fail("BOT_GAME"); // 봇전은 기록하지 않는다 (v1.3.3 5번)
 
     var winners = 0, includesCaller = false, seen = {};
     for (var i = 0; i < players.length; i++) {

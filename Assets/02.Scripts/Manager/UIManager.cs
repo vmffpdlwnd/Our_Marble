@@ -1418,7 +1418,8 @@ public class UIManager : MonoBehaviour
         }
 
         // 전적 기록: 결과 창이 1등으로 보여 주는 사람(파산하지 않은 1등)을 승리로 센다. 이 PC의 사람이 이 게임에 있었으면 한 판으로 센다.
-        if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id))
+        // 사람이 1명인 봇전은 세지 않는다 (v1.3.3. 방장의 보고도 같은 기준으로 기록하지 않는다)
+        if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id) && GameRecord.IsRecorded(ranked))
             GameRecord.Report(!ranked[0].IsBankrupt && ranked[0].PlayerId == LocalPlayer.Id);
 
         // 확인 버튼을 누르거나 정해진 시간이 지나면 방(로비)으로 돌아간다.

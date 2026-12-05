@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 ///
 ///   누가    HostGameService.GameEnded를 들은 이 PC. 호스트는 방장 PC에서만 돌므로 방장만 보고한다.
 ///   언제    온라인 방의 게임이 끝났을 때. 혼자 하기(오프라인)에서는 보고하지 않는다.
+///   봇전    시작할 때 사람이 1명이면 봇전이라 보고하지 않는다. (v1.3.3 5번, GameRecord.IsRecorded)
 ///   누구를  봇을 뺀 참가자 모두. 나간 사람도 사람 기록(PlayerRegistry)에 계정이 남아 있으면 같이 보고해서, 탈주해도 패배가 남는다.
 ///   승리    결과 창과 같다. 파산하지 않은 1등(FinalRank 1)만 승리다.
 ///   중복    판 번호(GameState.GameKey)를 같이 보내서, 서버가 같은 판을 두 번 세지 않는다.
@@ -24,6 +25,12 @@ public static class GameReport
         PhotonConnection photon = PhotonConnection.Instance;
         if (photon == null || state == null) return;
         if (!photon.LobbyBridge.IsActive || photon.OfflineMode) return; // 혼자 하기는 기록하지 않는다
+
+        if (!GameRecord.IsRecorded(state.PlayerStates))
+        {
+            log("전적 보고: 사람이 1명인 봇전이라 기록하지 않습니다");
+            return;
+        }
 
         if (string.IsNullOrEmpty(state.GameKey))
         {
