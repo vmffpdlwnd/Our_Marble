@@ -23,6 +23,13 @@ using UnityEngine;
 /// </summary>
 public class HostGameService : IHostRequestReceiver
 {
+    /// <summary>
+    /// 이 PC의 호스트가 게임을 끝냈다 (등수를 매긴 뒤). 전적 보고(GameReport)가 듣는다. (v1.3.3)
+    /// 호스트는 네트워크를 모르므로, 끝났다는 것만 알리고 누구에게 어떻게 보고할지는 듣는 쪽이 정한다.
+    /// 듣는 쪽은 넘겨받은 호스트에게 접속 상태와 대신 진행한 비율을 묻는다. (IsDisconnected, AutoPlayRatio)
+    /// </summary>
+    public static event Action<GameState, HostGameService> GameEnded;
+
     private const int IslandTurns = GameRules.IslandTurns; // GameManager.IslandTurns와 같아야 한다 (무인도 영업정지 턴 수)
 
     private readonly Action<long, GameMessageType, string> deliver;
@@ -115,7 +122,52 @@ public class HostGameService : IHostRequestReceiver
     public void MarkAfk(long playerId)
     {
         PlayerState player = state.PlayerStates.Find(p => p.PlayerId == playerId);
-        if (player != null && !player.IsBot) afkPlayers.Add(playerId);
+        if (player == null || player.IsBot) return;
+
+        afkPlayers.Add(playerId);
+        disconnectedPlayers.Add(playerId); // AFK인 이유: 연결이 끊김 (v1.3.3 6번)
+    }
+
+    // ───────────── 접속 중 AFK와 탈주 구별 (v1.3.3 6번) ─────────────
+    // AFK인 이유를 같이 기억한다. 연결이 끊겨 AFK면 disconnectedPlayers에 있고, 제한 시간 초과나 자리 비움이면 없다.
+    // 사람에게 입력을 기다린 횟수를 "직접 함"과 "접속 중에 대신 진행함"으로 나눠 센다. 끊긴 동안 대신 진행한 것은 세지 않는다.
+    // 전적 보고(GameReport)가 판이 끝날 때 묻는다. 방장이 바뀌면 새 방장은 0부터 센다. (호스트만 아는 값이라서. AFK 표시와 같다)
+
+    private readonly HashSet<long> disconnectedPlayers = new HashSet<long>();      // 연결이 끊긴 사람. 요청을 보내면(돌아오면) 빠진다
+    private readonly Dictionary<long, int> manualInputs = new Dictionary<long, int>(); // 사람이 직접 한 입력 수
+    private readonly Dictionary<long, int> autoInputs = new Dictionary<long, int>();   // 접속 중에 호스트가 대신 진행한 입력 수
+
+    /// <summary>판이 끝날 때 연결이 없는 사람(탈주)인지</summary>
+    public bool IsDisconnected(long playerId) => disconnectedPlayers.Contains(playerId);
+
+    /// <summary>이 사람에게 기다린 입력 중 접속 중에 호스트가 대신 진행한 비율 (0~1). 기다린 입력이 없으면 0</summary>
+    public float AutoPlayRatio(long playerId)
+    {
+        int manual = manualInputs.TryGetValue(playerId, out int m) ? m : 0;
+        int auto = autoInputs.TryGetValue(playerId, out int a) ? a : 0;
+        return manual + auto == 0 ? 0f : (float)auto / (manual + auto);
+    }
+
+    // 사람이 직접 고른 입력으로 세는 요청. 화면이 대신 보낸 요청(DRAW_CARD, 시간이 끝난 매각)과 상태 요청, 자리 비움은 세지 않는다
+    private static readonly HashSet<string> DecisionRequests = new HashSet<string>
+    {
+        "ROLL_DICE", "PURCHASE_PROPERTY", "BUILD", "ACQUIRE_PROPERTY", "SELL_PROPERTIES", "CHOOSE_DESTINATION",
+        "CHOOSE_TOLL_DOUBLE", "CHOOSE_TOLL_CARD", "CHOOSE_TAKEOVER_SHIELD", "DECLARE_BANKRUPTCY",
+    };
+
+    // 직접 한 입력을 센다. 지금 이 사람의 입력을 기다리는 중일 때만 센다 (차례가 아닐 때 보낸 요청은 거절되므로)
+    private void CountManualInput(long senderId, string type, JObject root)
+    {
+        if (!DecisionRequests.Contains(type) || IsScreenAutoRequest(type, root)) return;
+        if (state == null || state.IsGameOver || senderId != WaitingForId()) return;
+        manualInputs[senderId] = (manualInputs.TryGetValue(senderId, out int count) ? count : 0) + 1;
+    }
+
+    // 접속 중에 대신 진행한 입력을 센다. 연결이 끊긴 사람의 대신 진행은 탈주로 따로 다루므로 세지 않는다
+    private void CountAutoInput(PlayerState player)
+    {
+        if (player.IsBot || disconnectedPlayers.Contains(player.PlayerId)) return;
+        autoInputs[player.PlayerId] = (autoInputs.TryGetValue(player.PlayerId, out int count) ? count : 0) + 1;
     }
 
     /// <summary>
@@ -211,6 +263,7 @@ public class HostGameService : IHostRequestReceiver
             HostId = room.hostId,
             MaxPlayers = room.maxPlayers,
             RoomName = room.roomName,
+            GameKey = Guid.NewGuid().ToString("N"), // 판 번호 (전적 보고가 같은 판을 두 번 세지 않게)
         };
 
         Debug.Log($"[HostGameService] 게임 생성: 방 {roomId}, {players.Count}명, 땅 {properties.Count}개, 시작 자금 {config.startMoney}");
@@ -261,6 +314,10 @@ public class HostGameService : IHostRequestReceiver
         // 화면이 사람 대신 보낸 요청은 사람이 돌아왔다는 뜻이 아니라서 풀지 않는다. (IsScreenAutoRequest)
         // SET_AFK는 자리 비움을 직접 켜고 끄는 요청이라 여기서 풀지 않고 HandleSetAfk가 정한다. (v1.3.2)
         if (type != "SET_AFK" && !IsScreenAutoRequest(type, root)) afkPlayers.Remove(senderId);
+
+        // 요청이 왔으면 연결돼 있다. 직접 고른 입력이면 센다 (v1.3.3 6번)
+        disconnectedPlayers.Remove(senderId);
+        CountManualInput(senderId, type, root);
 
         switch (type)
         {
@@ -716,6 +773,7 @@ public class HostGameService : IHostRequestReceiver
         if (!GameRules.EndGame(state, gameData)) return;
 
         Debug.Log($"[HostGameService] 게임 종료: {reason}");
+        GameEnded?.Invoke(state, this);
 
         // 방을 대기 상태로 되돌린다. 방 모두에게 가는 ROOM_UPDATED는 로비로 돌아갈 때까지 큐에 남아 있다가 처리된다.
         LocalLobbyHost.Instance.FinishGame(roomId);
@@ -897,6 +955,7 @@ public class HostGameService : IHostRequestReceiver
         // 매각 창 시간이 끝나 화면이 대신 보낸 매각이면, 호스트가 대신 진행했을 때(AutoAct)와 같이 AFK로 표시한다
         if (request.isTimeout && !player.IsBot && afkPlayers.Add(senderId))
             Debug.Log($"[HostGameService] 매각 창 시간 초과: {player.Nickname} AFK로 표시합니다.");
+        if (request.isTimeout) CountAutoInput(player); // 시간이 끝나 화면이 고른 매각은 대신 진행으로 센다 (v1.3.3 6번)
 
         // 7, 8. 통행료를 낼 땅 위에 있어야 하고, 팔 땅 목록이 올바르고, 판 돈을 합쳐 통행료를 낼 수 있어야 한다
         SellPlan plan = TradeRules.CheckSell(state, gameData, player, propertyIds);
@@ -1184,8 +1243,11 @@ public class HostGameService : IHostRequestReceiver
         bool isBot = actor.IsBot;
 
         // 뉴비 제한 단계(매각, 세계여행 목적지)는 원래 호스트가 고르는 단계라 AFK로 표시하지 않는다
-        if (!isBot && !BalanceRules.IsNewbieAutoPhase(actor, state.WaitingType) && afkPlayers.Add(id))
-            Debug.Log($"[HostGameService] 제한 시간 초과: {actor.Nickname} AFK로 표시하고 대신 진행합니다.");
+        if (!isBot && !BalanceRules.IsNewbieAutoPhase(actor, state.WaitingType))
+        {
+            if (afkPlayers.Add(id)) Debug.Log($"[HostGameService] 제한 시간 초과: {actor.Nickname} AFK로 표시하고 대신 진행합니다.");
+            CountAutoInput(actor); // 접속 중이면 대신 진행으로 센다 (v1.3.3 6번)
+        }
 
         // 대신 진행이 검증에 걸려 알림 없이 끝나더라도 매 프레임 되풀이하지 않게, 다시 처음부터 기다린다
         waited = 0f;

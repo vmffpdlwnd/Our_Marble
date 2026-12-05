@@ -114,7 +114,7 @@ public class AccountCards : MonoBehaviour
         if (forgotButton != null) forgotButton.onClick.AddListener(() => _ = ForgotAsync());
         if (backButton != null) backButton.onClick.AddListener(CloseLoginCard);
 
-        emailInput.onSubmit.AddListener(_ =>
+        emailInput.onSubmit.AddListener(text =>
         {
             if (mode == CardMode.Account) _ = ChangeEmailAsync(); // 엔터: 내 계정 카드에서는 이메일 변경 (비밀번호 칸이 없다)
             else passwordInput.ActivateInputField();              // 엔터: 비밀번호 칸으로

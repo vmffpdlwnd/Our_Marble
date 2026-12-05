@@ -32,4 +32,8 @@ public class GameState
     public long? HostId { get; set; }
     public int? MaxPlayers { get; set; }
     public string RoomName { get; set; } // 방 이름. 재접속하거나 방장이 바뀌어도 상단바가 같은 이름을 보여 주려고 담는다 (없으면 방장 닉네임으로 대신 만든다)
+
+    // 판 번호 (v1.3.3). 게임을 만들 때 한 번 정하고, 방장이 바뀌어도 게임 상태와 함께 넘어간다.
+    // 전적 보고(GameReport)가 같은 판을 두 번 세지 않으려고 쓴다. 예전 상태에는 없다(null)
+    public string GameKey { get; set; }
 }

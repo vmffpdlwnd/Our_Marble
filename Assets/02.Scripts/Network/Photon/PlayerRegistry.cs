@@ -45,6 +45,9 @@ public class PlayerRegistry
         return false;
     }
 
+    /// <summary>이 게임 번호 사람의 계정(PlayFab ID). 나간 사람도 기록이 남아 있으면 알 수 있다. 모르면 null (v1.3.3 전적 보고)</summary>
+    public string AccountIdOf(long gameId) => byGameId.TryGetValue(gameId, out Entry entry) && !string.IsNullOrEmpty(entry.AccountId) ? entry.AccountId : null;
+
     /// <summary>지금 연결된 사람들의 연결 번호</summary>
     public List<int> ConnectedRefs() => byGameId.Values.Where(e => e.RefId >= 0).Select(e => e.RefId).ToList();
 
