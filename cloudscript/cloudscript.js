@@ -23,13 +23,16 @@ var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 �
 // ───────────── 전적 보고 (v1.3.3 4번) ─────────────
 //
 // 게임이 끝나면 호스트(방장 PC)가 참가자 모두의 결과를 한 번에 보고한다. (GameReport.cs)
-// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", won: true|false }, ... ] }  (봇은 넣지 않는다. 사람이 2명 이상이어야 한다)
+// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", won: true|false }, ... ], excluded: ["...", ...] }
+//   players: 기록할 사람. 봇은 넣지 않는다. 2명 이상이어야 한다. 탈주한 사람은 won: false로 들어 있다
+//   excluded: 접속 중 AFK로 봇 취급해 기록하지 않는 사람 (v1.3.3 6번). 기록하지 않고, 보고한 사람이 참가자인지 볼 때만 쓴다
 // 돌려주는 값: { ok: true, recorded: 기록한 사람 수 } 또는 { ok: true, duplicate: true } (이미 보고한 판)
 //
 // 지금은 호스트가 보낸 결과를 믿는다. 호스트가 결과를 꾸미는 것은 v1.3.3 7번(맞대조)에서 막는다.
 handlers.reportGame = function (args) {
     var gameKey = args && args.gameKey;
     var players = args && args.players;
+    var excluded = (args && Array.isArray(args.excluded)) ? args.excluded : [];
 
     if (typeof gameKey !== "string" || gameKey.length < 1 || gameKey.length > 64) return fail("BAD_GAME_KEY");
     if (!Array.isArray(players) || players.length > MAX_PLAYERS) return fail("BAD_PLAYERS");
@@ -45,6 +48,7 @@ handlers.reportGame = function (args) {
         if (p.playFabId === currentPlayerId) includesCaller = true;
     }
     if (winners > 1) return fail("TOO_MANY_WINNERS");
+    if (excluded.indexOf(currentPlayerId) >= 0) includesCaller = true; // 방장이 봇 취급돼도 그 판의 참가자다
     if (!includesCaller) return fail("CALLER_NOT_IN_GAME"); // 보고하는 호스트도 그 판의 참가자다
 
     // 같은 판을 두 번 보고하지 않는다 (방장이 바뀌거나 다시 보내도 한 번만 센다)
