@@ -46,6 +46,14 @@ public class GameNetwork : Singleton<GameNetwork>
             HandleGameStateSync(json);
             return;
         }
+
+        // 게임이 끝난 뒤의 마무리 알림도 큐를 거치지 않는다. 게임이 끝나면 화면이 큐를 더 꺼내지 않아서다 (v1.3.3, UIManager 결과 창이 읽는다)
+        if (parsedType == GameMessageType.GAME_SUMMARY)
+        {
+            LastSummary = JsonConvert.DeserializeObject<GameSummaryBroadcast>(json) ?? new GameSummaryBroadcast();
+            Debug.Log($"[GameNetwork] 마무리 알림: 잠수로 탈주 처리 {LastSummary.desertedPlayerIds.Count}명");
+            return;
+        }
         
         GameServerMessage serverMessage = new GameServerMessage
         {
@@ -61,6 +69,9 @@ public class GameNetwork : Singleton<GameNetwork>
         Debug.Log($"[GameNetwork] 메시지 큐 적재: {parsedType} (현재 큐 대기 수: {messageQueue.Count})");
     }
     
+    /// <summary>이 게임이 끝난 뒤 호스트가 보낸 마무리 알림. 아직 안 왔으면 null (게임 씬마다 새로 만들어지므로 게임마다 비어서 시작한다)</summary>
+    public GameSummaryBroadcast LastSummary { get; private set; }
+
     // 클라이언트가 처리한 진행 알림(주사위, 구매, 건설 등)의 수. 개발용 상태 비교(HostStateCheck)가 호스트가 보낸 수와 맞춰 본다.
     // 게임 씬마다 새로 만들어지는 GameNetwork가 세므로 게임이 바뀌면 0부터 다시 센다.
     public int ProcessedBroadcastCount { get; private set; }

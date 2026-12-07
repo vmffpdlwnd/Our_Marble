@@ -1219,6 +1219,12 @@ public class UIManager : MonoBehaviour
     private float lastBankruptEffectAt = -100f;     // 마지막으로 파산 연출을 재생한 시각
     private bool skipResultDelay;                   // 이미 기다렸으니 결과 창을 바로 띄운다
 
+    // 결과 창 앞의 마무리 알림 (v1.3.3 7번). 호스트가 잠수로 탈주 처리한 사람을 알려 줄 때까지 잠깐 기다리고,
+    // 그런 사람이 있으면 토스트를 먼저 띄운 뒤 토스트가 사라지면 결과 창을 띄운다. (결과 창이 토스트를 가리지 않게)
+    private const float SummaryWaitLimit = 3f;      // 마무리 알림을 기다리는 최대 시간. 오지 않으면 탈주 처리한 사람이 없는 것으로 본다
+    private float summaryWaitStartedAt = -1f;       // 마무리 알림을 기다리기 시작한 시각 (-1: 아직 기다리지 않음)
+    private bool summaryToastShown;                 // 오랜 잠수 토스트를 이미 띄웠는지
+
     // 파산 연출을 재생합니다. GameManager의 파산 뒤처리(AfterBankrupt)가 GameState를 갱신한 뒤 부릅니다.
     // shortfall은 못 낸 금액으로, 게임 결과 창에 마이너스 자산으로 표시됩니다. (모르면 생략)
     public void PlayBankruptEffect(long playerId, long shortfall = 0)
@@ -1378,6 +1384,31 @@ public class UIManager : MonoBehaviour
             return;
         }
 
+        // 호스트의 마무리 알림(잠수로 탈주 처리한 사람)을 기다린다. 이 PC의 큐와 따로 바로 오므로 보통은 이미 와 있다
+        GameSummaryBroadcast summary = GameNetwork.Instance != null ? GameNetwork.Instance.LastSummary : null;
+        if (summary == null)
+        {
+            if (summaryWaitStartedAt < 0f) summaryWaitStartedAt = Time.unscaledTime;
+            if (Time.unscaledTime - summaryWaitStartedAt < SummaryWaitLimit)
+            {
+                DOVirtual.DelayedCall(0.2f, () => { skipResultDelay = true; ShowGameResultPopup(onClose); skipResultDelay = false; }, ignoreTimeScale: true);
+                return;
+            }
+            summary = new GameSummaryBroadcast(); // 오지 않았다 (방장이 막 바뀜 등): 탈주 처리한 사람이 없는 것으로 본다
+        }
+
+        // 오랜 잠수로 패배 처리된 사람이 있으면 토스트를 먼저 띄우고, 토스트가 사라진 뒤 결과 창을 띄운다
+        List<long> deserted = summary.desertedPlayerIds ?? new List<long>();
+        if (!summaryToastShown && deserted.Count > 0)
+        {
+            summaryToastShown = true;
+            var names = new List<string>();
+            foreach (long id in deserted) names.Add(NameOf(id));
+            ShowToast("{0}님이 오랜 잠수로 패배 처리됐어요", string.Join(", ", names));
+            DOVirtual.DelayedCall(ToastView.Duration, () => { skipResultDelay = true; ShowGameResultPopup(onClose); skipResultDelay = false; }, ignoreTimeScale: true);
+            return;
+        }
+
         // 더 이상 굴릴 주사위도, 진행 중인 차례도 없다
         StopSelectionTimer();
         if (diceRoll != null) { diceRoll.SetInteractable(false); diceRoll.Close(); }
@@ -1400,6 +1431,9 @@ public class UIManager : MonoBehaviour
         var ranked = new List<PlayerState>();
         foreach (int index in order) ranked.Add(state.PlayerStates[index]);
 
+        // 승자: 파산하지 않았고 탈주(잠수 절반 이상)가 아닌 첫 사람. 1등이 탈주했으면 다음 등수가 승자다 (v1.3.3, 방장의 보고와 같은 기준)
+        PlayerState winner = RankingRules.FindWinner(ranked, deserted);
+
         var entries = new List<GameResultView.Entry>();
         for (int i = 0; i < ranked.Count; i++)
         {
@@ -1412,15 +1446,15 @@ public class UIManager : MonoBehaviour
                 Portrait = PortraitOf(player.PlayerId),
                 ColorIndex = ColorIndexOf(player.PlayerId),
                 FinalAsset = bankrupt ? -shortfall : TotalAssetOf(player.PlayerId, player.Money),
-                IsWinner = i == 0 && !bankrupt,
+                IsWinner = player == winner,
                 IsBankrupt = bankrupt,
             });
         }
 
-        // 전적 기록: 결과 창이 1등으로 보여 주는 사람(파산하지 않은 1등)을 승리로 센다. 이 PC의 사람이 이 게임에 있었으면 한 판으로 센다.
+        // 전적 기록: 결과 창이 승자로 보여 주는 사람을 승리로 센다. 이 PC의 사람이 이 게임에 있었으면 한 판으로 센다.
         // 사람이 1명인 봇전은 세지 않는다 (v1.3.3. 방장의 보고도 같은 기준으로 기록하지 않는다)
         if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id) && GameRecord.IsRecorded(ranked))
-            GameRecord.Report(!ranked[0].IsBankrupt && ranked[0].PlayerId == LocalPlayer.Id);
+            GameRecord.Report(winner != null && winner.PlayerId == LocalPlayer.Id);
 
         // 확인 버튼을 누르거나 정해진 시간이 지나면 방(로비)으로 돌아간다.
         gameResult.Show(entries, () =>

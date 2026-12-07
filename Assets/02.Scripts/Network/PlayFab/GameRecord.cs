@@ -9,12 +9,6 @@ public static class GameRecord
     public const int MinHumans = 2;
 
     /// <summary>
-    /// 접속 중 AFK의 봇 취급 기준 (v1.3.3 6번). 기다린 입력 중 접속 중에 대신 진행된 비율이 이 값을 넘으면 그 판에서 봇 취급(기록 없음)이다.
-    /// 끊긴 동안 대신 진행된 것은 세지 않는다. 판이 끝날 때 연결이 없는 사람은 비율과 상관없이 탈주로 패배다.
-    /// </summary>
-    public const float BotTreatedAutoRatio = 0.5f;
-
-    /// <summary>
     /// 이 판이 전적을 남기는 판인지. 사람(봇이 아닌 참가자)이 MinHumans명 이상이어야 한다.
     /// 참가자는 게임을 시작할 때 정해지고 나가도 빠지지 않으므로, 끝날 때 세어도 시작할 때의 사람 수와 같다.
     /// 방장의 보고(GameReport)와 내 화면(UIManager 결과 창)이 같은 기준을 쓴다.
