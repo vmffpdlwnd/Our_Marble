@@ -13,6 +13,9 @@ public class ToastView : MonoBehaviour
     private const float Hold = 2f;
     private const float FadeOut = 0.3f;
 
+    /// <summary>토스트 하나가 떴다 사라지기까지 걸리는 시간(초). 토스트가 사라진 뒤에 다른 창을 띄울 때 쓴다 (결과 창, v1.3.3)</summary>
+    public const float Duration = FadeIn + Hold + FadeOut;
+
     private CanvasGroup group;
     private TMP_Text text;
     private Tween tween;

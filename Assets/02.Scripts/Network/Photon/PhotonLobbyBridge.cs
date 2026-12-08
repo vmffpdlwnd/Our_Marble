@@ -72,6 +72,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private readonly HashSet<int> rejoiningRefs = new HashSet<int>(); // 게임 중인 방에 돌아온 연결. 곧 오는 입장 요청을 자기 자리로 돌려보낸다
     private string lastRegistryJson;             // 방장이 나눠 준 사람 기록. 내가 방장을 이어받을 때 쓴다
     private bool lastStatusPlaying;              // 직전 방 정보가 게임 중이었는지 (게임이 끝나는 순간을 알려고)
+    private bool lastHoldingResult;              // 직전 방 정보가 결과 확인 대기 중이었는지 (대기가 끝나는 순간을 알려고, v1.3.3 8번)
 
     private bool refreshingLobby;   // 로비에 연결하는 중 (재시도 포함). 다른 연결 시도가 겹치지 않게 한다
     private bool everOnline;        // 이번에 로비를 Photon에 연결한 뒤로 한 번이라도 연결됐는지
@@ -209,6 +210,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     public void Tick()
     {
         if (!IsActive || connection.OfflineMode) return;
+        if (host != null && connection.IsMaster) host.TickResultHold(); // 결과 확인 대기 시간이 지났으면 끝낸다 (v1.3.3 8번)
         TickMaintenance();
         if (connection.Current != PhotonConnection.ConnectionState.Disconnected) return;
         if (busy || leaving || finishing || autoRejoining || refreshingLobby || lastSnapshot != null) return; // 방 안이거나 방에 드나드는 중, 이미 연결을 시도하는 중이면 그쪽이 맡는다
@@ -818,6 +820,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         lastSnapshot = null;
         lastRegistryJson = null;
         lastStatusPlaying = false;
+        lastHoldingResult = false;
         roomMaintenanceNoticed = false;
         rejoiningRefs.Clear();
         busy = false;
@@ -831,7 +834,12 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
     private void StartHost()
     {
-        host = new LocalLobbyHost(Deliver) { RoomIdFactory = () => connection.RoomCode };
+        host = new LocalLobbyHost(Deliver)
+        {
+            RoomIdFactory = () => connection.RoomCode,
+            // 게임이 끝날 때 연결이 끊겨 있던 사람은 결과 확인 대기에 오른다 (v1.3.3 8번)
+            IsConnected = id => id == LocalPlayer.Id || (connection.Registry.TryGetRef(id, out int refId) && connection.IsPlayerPresent(refId)),
+        };
         host.RoomUpdated += OnHostRoomUpdated;
         LocalLobbyHost.Use(host); // 게임 호스트(HostGameService)도 같은 호스트를 본다
     }
@@ -1002,7 +1010,10 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
         int humans = room.Players.Count(p => !p.bot);
         bool waiting = room.status == RoomStatus.WAITING;
+        bool holding = room.IsHoldingResult(); // 결과 확인 대기 중 (v1.3.3 8번). 목록에는 게임 중으로 보이고, 돌아올 사람이 들어올 수 있게 열어 둔다
         bool gameJustFinished = waiting && lastStatusPlaying;
+        bool holdJustEnded = waiting && !holding && lastHoldingResult;
+        lastHoldingResult = holding;
         lastStatusPlaying = !waiting;
         PlayerSnapshot hostPlayer = room.Players.FirstOrDefault(p => p.playerId == room.hostId);
 
@@ -1017,7 +1028,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         {
             [KeyName] = RoomNames.Resolve(room.roomName, hostPlayer?.nickname),
             [KeyMembers] = RoomMemberCodec.Encode(ordered.Select(p => p.nickname).ToList(), ordered.Select(p => p.bot).ToList()),
-            [KeyState] = waiting ? StateWaiting : StatePlaying,
+            [KeyState] = waiting && !holding ? StateWaiting : StatePlaying, // 결과 확인 대기 중에는 게임 중으로 보인다. 돌아올 사람에게는 이어하기로 보인다 (v1.3.3 8번)
             [KeyHost] = hostPlayer != null ? hostPlayer.nickname : "",
             [KeyMap] = room.mapId,
             [KeyCount] = room.Players.Count,
@@ -1030,12 +1041,13 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
         // 대기 중에는 들어올 수 있는 사람 수(최대 인원에서 봇을 뺀 만큼)가 다 차면 닫는다.
         // 게임 중에는 닫지 않는다. 닫힌 방에는 연결이 끊겼다 돌아오는 참가자도 못 들어온다. (참가자가 아닌 사람은 방장이 들여보내지 않는다)
-        bool open = !waiting || humans < room.maxPlayers - room.botCount;
-        connection.SetRoomOpen(open, forceOpen || !waiting); // 게임 중에는 지금 값이 열림으로 보여도 다시 열어 둔다. (돌아오는 사람이 못 들어오면 안 된다)
+        bool open = !waiting || holding || humans < room.maxPlayers - room.botCount;
+        connection.SetRoomOpen(open, forceOpen || !waiting || holding); // 게임 중에는 지금 값이 열림으로 보여도 다시 열어 둔다. (돌아오는 사람이 못 들어오면 안 된다)
         if (forceOpen) Log($"방 정보를 Photon 방에 반영했습니다 (사람 {humans}명, 자리 {room.maxPlayers - room.botCount}개, 상태 {(waiting ? "대기" : "게임 중")}, 열림 {open})");
 
         // 게임 중에는 연결이 끊긴 사람의 자리도 남겨 두었다. 게임이 끝나면 돌아오지 않은 사람은 방에서 뺀다.
-        if (gameJustFinished && host != null && connection.IsMaster) RemoveDisconnectedMembers(room);
+        // 결과를 보러 돌아올 사람은 결과 확인 대기가 끝날 때 뺀다. (v1.3.3 8번)
+        if ((gameJustFinished || holdJustEnded) && host != null && connection.IsMaster) RemoveDisconnectedMembers(room);
     }
 
     private void RemoveDisconnectedMembers(RoomSnapshot room)
@@ -1043,6 +1055,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         foreach (PlayerSnapshot member in room.Players.Where(p => !p.bot).ToList())
         {
             if (member.playerId == LocalPlayer.Id) continue;
+            if (room.IsResultPending(member.playerId)) continue; // 결과를 보러 돌아올 사람은 대기가 끝날 때까지 둔다 (v1.3.3 8번)
             if (connection.Registry.TryGetRef(member.playerId, out int refId) && connection.IsPlayerPresent(refId)) continue;
             if (!host.IsMember(member.playerId)) continue;
 
@@ -1413,6 +1426,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         {
             if (member.bot) continue;
             if (member.playerId == connection.LocalPlayerRef.PlayerId) continue;
+            if (lastSnapshot.IsResultPending(member.playerId)) continue; // 결과를 보러 돌아올 사람은 대기가 끝날 때까지 둔다 (v1.3.3 8번)
             if (connection.IsPlayerPresent((int)member.playerId)) continue;
             if (!host.IsMember(member.playerId)) continue;
 

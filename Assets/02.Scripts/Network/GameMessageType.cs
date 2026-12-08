@@ -39,6 +39,9 @@ public enum GameMessageType
     BANKRUPTCY_DECLARED,
 
     GAME_STATE_SYNC,
+
+    // 게임이 끝난 뒤 호스트가 보내는 마무리 알림 (v1.3.3). 잠수로 탈주 처리된 사람. 큐를 거치지 않고 바로 보관한다 (GameNetwork.LastSummary)
+    GAME_SUMMARY,
     
     GAME_ERROR
 }

@@ -16,6 +16,7 @@ public class LocalLobbyHost : IHostRequestReceiver
     private const int BotIdBase = 1000;   // 봇의 playerId는 1001부터. 사람의 id와 겹치지 않게 한다
     private const int MinPlayers = 2;
     private const int MaxPlayersLimit = 4;
+    private const int ResultHoldSeconds = 600; // 결과 확인 대기 시간 10분 (v1.3.3 8번)
 
     private class Member
     {
@@ -37,6 +38,8 @@ public class LocalLobbyHost : IHostRequestReceiver
         public int MaxPlayers;
         public string Password; // 방 비밀번호 (v1.3). 없으면 null
         public List<Member> Members = new List<Member>(); // 사람이 먼저, 봇은 맨 뒤
+        public long ResultHoldUntil;                         // 결과 확인 대기가 끝나는 때 (UTC 밀리초). 0이면 대기 중이 아니다 (v1.3.3 8번)
+        public List<long> ResultPending = new List<long>();  // 아직 결과를 보지 못한 사람
     }
 
     private readonly Action<long, LobbyMessageType, string> deliver;
@@ -49,6 +52,12 @@ public class LocalLobbyHost : IHostRequestReceiver
 
     /// <summary>방 번호를 정하는 방법. 정하지 않으면 "room-1", "room-2"처럼 센다. (Photon에서는 방 코드를 쓴다)</summary>
     public Func<string> RoomIdFactory;
+
+    /// <summary>
+    /// 이 사람이 지금 연결돼 있는지. 게임이 끝날 때 연결이 끊겨 있던 사람을 결과 확인 대기에 올리는 데 쓴다. (v1.3.3 8번)
+    /// 정하지 않으면 모두 연결돼 있는 것으로 본다. (혼자 하기) Photon에서는 PhotonLobbyBridge가 정한다.
+    /// </summary>
+    public Func<long, bool> IsConnected = _ => true;
 
     /// <summary>방의 상태가 바뀌어 전원에게 알릴 때마다 불린다. (Photon 방 목록에 보일 값을 갱신하는 데 쓴다)</summary>
     public event Action<RoomSnapshot> RoomUpdated;
@@ -187,6 +196,9 @@ public class LocalLobbyHost : IHostRequestReceiver
         roomOfPlayer.Remove(senderId);
         Send(senderId, LobbyMessageType.ROOM_LEFT, new RoomLeftResponse { type = "ROOM_LEFT" });
 
+        // 결과를 기다리던 사람이 나갔다 (대기 시간이 끝나 방에서 빠짐 등). 남은 사람이 없으면 대기를 끝낸다 (v1.3.3 8번)
+        if (room.ResultPending.Remove(senderId) && room.ResultPending.Count == 0) room.ResultHoldUntil = 0;
+
         Member nextHost = room.Members.FirstOrDefault(m => !m.Bot);
         if (nextHost == null)
         {
@@ -270,6 +282,7 @@ public class LocalLobbyHost : IHostRequestReceiver
         if (room == null) { SendError(senderId, "NOT_IN_ROOM", "방에 들어가 있지 않아요"); return; }
         if (room.HostId != senderId) { SendError(senderId, "NOT_HOST", "방장만 게임을 시작할 수 있어요"); return; }
         if (room.Status != RoomStatus.WAITING) { SendError(senderId, "ROOM_PLAYING", "이미 게임이 시작됐어요"); return; }
+        if (room.ResultHoldUntil > 0) { SendError(senderId, "RESULT_HOLD", "결과를 확인하지 못한 사람을 기다리고 있어요"); return; } // v1.3.3 8번
 
         if (room.Members.Count < MinPlayers)
         { SendError(senderId, "NOT_ENOUGH_PLAYERS", "게임을 시작하려면 2명 이상이 필요해요. 방 설정에서 봇을 추가할 수 있어요"); return; }
@@ -325,7 +338,11 @@ public class LocalLobbyHost : IHostRequestReceiver
         return room != null && room.Status == RoomStatus.PLAYING ? ToSnapshot(room) : null;
     }
 
-    /// <summary>게임이 끝났다. 대기방으로 되돌리고(준비 해제) 방 모두에게 알린다.</summary>
+    /// <summary>
+    /// 게임이 끝났다. 대기방으로 되돌리고(준비 해제) 방 모두에게 알린다.
+    /// 이때 연결이 끊겨 있던 사람(파산한 사람 제외)이 있으면 결과 확인 대기를 시작한다. (v1.3.3 8번)
+    /// 대기 중에는 새 게임을 시작할 수 없고, 그 사람은 이어하기로 돌아와 결과를 볼 수 있다. 모두 보거나 10분이 지나면 끝난다.
+    /// </summary>
     public void FinishGame(string roomId)
     {
         Room room = rooms.FirstOrDefault(r => r.Id == roomId);
@@ -333,16 +350,68 @@ public class LocalLobbyHost : IHostRequestReceiver
 
         room.Status = RoomStatus.WAITING;
         foreach (Member m in room.Members) m.Ready = m.Bot;
+
+        // 파산한 사람은 다시 들어올 수 없으므로 기다리지 않는다 (RejoinPlayingRoom)
+        HostGameService game = HostGameService.Current;
+        room.ResultPending = room.Members
+            .Where(m => !m.Bot && !IsConnected(m.Id) && !(game != null && game.IsBankrupt(m.Id)))
+            .Select(m => m.Id)
+            .ToList();
+        room.ResultHoldUntil = room.ResultPending.Count > 0 ? NowMs() + ResultHoldSeconds * 1000L : 0;
+        if (room.ResultPending.Count > 0)
+            Debug.Log($"[LocalLobbyHost] 결과 확인 대기 시작: {room.Id} ({string.Join(", ", room.ResultPending.Select(NicknameOf))}, {ResultHoldSeconds / 60}분)");
+
         BroadcastRoomUpdated(room);
     }
 
+    // ───────────── 결과 확인 대기 (v1.3.3 8번) ─────────────
+
+    /// <summary>이 사람이 결과를 보러 돌아올 사람인지. (결과 확인 대기 중이고 아직 결과를 보지 못했다)</summary>
+    public bool IsWaitingResult(long playerId)
+    {
+        Room room = RoomOf(playerId);
+        return room != null && room.ResultHoldUntil > 0 && room.ResultPending.Contains(playerId);
+    }
+
+    /// <summary>돌아온 사람이 결과를 받았다. 모두 받았으면 대기를 끝낸다. 남은 사람이 바뀌었으니 방 모두에게 알린다.</summary>
+    public void ResultSeen(long playerId)
+    {
+        Room room = RoomOf(playerId);
+        if (room == null || !room.ResultPending.Remove(playerId)) return;
+
+        Debug.Log($"[LocalLobbyHost] 결과 확인: {NicknameOf(playerId)} (남은 사람 {room.ResultPending.Count}명)");
+        if (room.ResultPending.Count == 0) EndResultHold(room, "모두 결과를 확인함");
+        else BroadcastRoomUpdated(room);
+    }
+
+    /// <summary>대기 시간이 지난 방의 결과 확인 대기를 끝낸다. 방장 PC가 매 프레임 부른다. (PhotonLobbyBridge.Tick)</summary>
+    public void TickResultHold()
+    {
+        long now = NowMs();
+        foreach (Room room in rooms.Where(r => r.ResultHoldUntil > 0 && now >= r.ResultHoldUntil).ToList())
+            EndResultHold(room, $"{ResultHoldSeconds / 60}분이 지남");
+    }
+
+    private void EndResultHold(Room room, string reason)
+    {
+        room.ResultPending.Clear();
+        room.ResultHoldUntil = 0;
+        Debug.Log($"[LocalLobbyHost] 결과 확인 대기 끝: {room.Id} ({reason})");
+        BroadcastRoomUpdated(room);
+    }
+
+    private static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
     // ───────────── 게임 중인 방으로 돌아오기 ─────────────
 
-    /// <summary>이 사람이 게임 중인 방의 참가자인지. (연결이 끊겼다 돌아온 사람이 자기 자리로 돌아올 수 있는지 가리는 데 쓴다)</summary>
+    /// <summary>
+    /// 이 사람이 게임 중인 방의 참가자인지. (연결이 끊겼다 돌아온 사람이 자기 자리로 돌아올 수 있는지 가리는 데 쓴다)
+    /// 게임이 끝났어도 결과를 보러 돌아올 사람이면 true다. (v1.3.3 8번)
+    /// </summary>
     public bool IsMemberOfPlayingRoom(long playerId)
     {
         Room room = RoomOf(playerId);
-        return room != null && room.Status == RoomStatus.PLAYING;
+        return room != null && (room.Status == RoomStatus.PLAYING || IsWaitingResult(playerId));
     }
 
     /// <summary>
@@ -352,6 +421,17 @@ public class LocalLobbyHost : IHostRequestReceiver
     public bool RejoinPlayingRoom(long playerId)
     {
         Room room = RoomOf(playerId);
+
+        // 게임이 끝났지만 결과를 보러 돌아온 사람: 게임 화면으로 보내고, 게임 화면의 상태 요청에 끝난 게임으로 답한다 (v1.3.3 8번, PhotonGameBridge)
+        if (room != null && room.Status == RoomStatus.WAITING && IsWaitingResult(playerId))
+        {
+            Debug.Log($"[LocalLobbyHost] 결과를 보러 돌아옴: {room.Id} ({NicknameOf(playerId)})");
+            Send(playerId, LobbyMessageType.ROOM_ENTERED, new RoomEnteredResponse { type = "ROOM_ENTERED" });
+            Send(playerId, LobbyMessageType.ROOM_UPDATED, new RoomUpdatedBroadcast { type = "ROOM_UPDATED", room = ToSnapshot(room) });
+            Send(playerId, LobbyMessageType.GAME_STARTED, new GameStartedBroadcast { type = "GAME_STARTED", roomId = room.Id, mapId = room.Config.mapId });
+            return true;
+        }
+
         if (room == null || room.Status != RoomStatus.PLAYING)
         {
             // 해 봐야 소용없는 경우다. 화면이 다시 시도하지 않고 포기하도록 다른 오류 이름으로 알린다.
@@ -432,6 +512,9 @@ public class LocalLobbyHost : IHostRequestReceiver
                 PortraitId = p.portraitId,
                 Newbie = p.newbie,
             }).ToList(),
+            // 결과 확인 대기도 이어받는다. 끝나는 때는 시각으로 저장돼 있어서 방장이 바뀌어도 그대로다 (v1.3.3 8번)
+            ResultHoldUntil = snapshot.resultHoldUntil,
+            ResultPending = snapshot.resultHoldUntil > 0 && snapshot.resultPendingIds != null ? new List<long>(snapshot.resultPendingIds) : new List<long>(),
         };
 
         // 같은 방이 이미 있으면 그 방과 그 방 사람들의 기록을 지우고 새 정보로 채운다
@@ -551,6 +634,8 @@ public class LocalLobbyHost : IHostRequestReceiver
             maxPlayers = room.MaxPlayers,
             botCount = room.Members.Count(m => m.Bot),
             password = room.Password,
+            resultHoldUntil = room.ResultHoldUntil,
+            resultPendingIds = new List<long>(room.ResultPending),
         };
     }
 

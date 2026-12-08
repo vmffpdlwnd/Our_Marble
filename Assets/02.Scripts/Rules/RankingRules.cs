@@ -13,6 +13,28 @@ using System.Collections.Generic;
 public static class RankingRules
 {
     /// <summary>
+    /// 잠수로 탈주 처리하는 기준 (v1.3.3 7번). 판이 끝날 때 그 사람 차례가 돈 라운드 중 잠수 라운드가 이 비율 이상이면 탈주(패배)다.
+    /// 잠수 라운드: 그 차례 내내 대신 진행된 라운드. 한 번이라도 직접 누르면 접속 라운드다. (HostGameService.AwayRoundRatio)
+    /// </summary>
+    public const float DesertAwayRatio = 0.5f;
+
+    /// <summary>
+    /// 승자를 고른다 (v1.3.3 7번). 순위대로 보며 파산하지 않았고 탈주(잠수 절반 이상)가 아닌 첫 사람이다.
+    /// 1등이 탈주했으면 남은 사람 중 가장 높은 등수가 승자다. 봇이 고르면 봇이 승자다(사람의 승리는 없다). 아무도 없으면 null.
+    /// 결과 창(UIManager)과 방장의 전적 보고(GameReport)가 같은 기준을 쓴다.
+    /// </summary>
+    public static PlayerState FindWinner(IList<PlayerState> ranked, ICollection<long> deserted)
+    {
+        foreach (PlayerState player in ranked)
+        {
+            if (player.IsBankrupt) continue;
+            if (deserted != null && deserted.Contains(player.PlayerId)) continue;
+            return player;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 두 플레이어의 순위를 비교한다. a가 앞이면 음수, b가 앞이면 양수, 같으면 0.
     /// 파산 여부와 파산 등수는 GameState(PlayerState)에서 읽는다.
     /// </summary>

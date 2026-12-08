@@ -522,6 +522,7 @@ public class LobbyManager : MonoBehaviour
         UpdateRefreshButton();
         PollConnection();
         PollRecord();
+        PollResultHold();
 
         if (!Input.GetKeyDown(KeyCode.Escape) || Busy) return;
         if (settingsView.IsOpen) return; // 설정 창은 닫기 버튼으로만 닫는다
@@ -543,6 +544,18 @@ public class LobbyManager : MonoBehaviour
         refreshReadyAt = Time.unscaledTime + refreshCooldown;
         RequestRoomList(true);
         UpdateRefreshButton();
+    }
+
+    // 결과 확인 대기 중이면 방장의 시작 버튼에 남은 시간을 보여 준다. 초가 바뀔 때만 다시 그린다 (v1.3.3 8번)
+    private int shownHoldSeconds = -1;
+    private void PollResultHold()
+    {
+        if (roomSetup == null || !roomSetup.IsOpen || CurrentRoom == null) { shownHoldSeconds = -1; return; }
+
+        int left = CurrentRoom.ResultHoldSecondsLeft();
+        if (left == shownHoldSeconds) return;
+        shownHoldSeconds = left;
+        roomSetup.SetStartLock(left);
     }
 
     // 쿨타임 동안 버튼을 누를 수 없게 하고 남은 초를 보여 준다. 끝나면 평소 모습으로 돌아온다. (초가 바뀔 때만 글자를 바꾼다)

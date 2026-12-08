@@ -585,3 +585,10 @@ BBG치킨	BBG Chicken
 이 기기에서 자동 로그인을 연결하지 못했어요. 다음에 실행하면 새 이메일로 로그인해 주세요	Couldn't set up auto login on this device. Next time, log in with the new email
 지금은 이메일을 바꿀 수 없어요. 잠시 뒤에 다시 해 주세요	You can't change your email right now. Please try again later
 이메일을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요	Couldn't change your email. Please try again later
+
+# ── 잠수 판정: 오랜 잠수로 패배 (v1.3.3, UIManager.ShowGameResultPopup) ──
+{0}님이 오랜 잠수로 패배 처리됐어요	{0} lost for being away too long
+
+# ── 결과 확인 대기 (v1.3.3, RoomSetupView.SetStartLock, LocalLobbyHost.HandleStartGame) ──
+결과 확인 대기 {0}	Waiting for results {0}
+결과를 확인하지 못한 사람을 기다리고 있어요	Waiting for players who haven't seen the results

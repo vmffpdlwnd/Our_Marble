@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -37,6 +39,11 @@ public class PhotonGameBridge : IHostRequestReceiver
     private readonly Queue<KeyValuePair<PlayerRef, string>> queuedRequests = new Queue<KeyValuePair<PlayerRef, string>>(); // 방장 쪽: 호스트가 생기기 전의 요청
     private readonly Queue<KeyValuePair<GameMessageType, string>> queuedNotifies = new Queue<KeyValuePair<GameMessageType, string>>(); // 받는 쪽: 게임 씬이 열리기 전의 알림
     private readonly Dictionary<int, PlayerRef> seenRefs = new Dictionary<int, PlayerRef>(); // 요청을 보낸 사람의 연결 (접속자 목록이 늦어도 답할 수 있게)
+
+    // 끝난 게임의 결과 (v1.3.3 8번). 마무리 알림(GAME_SUMMARY)을 받을 때 내 화면의 게임 상태와 함께 기억해 둔다.
+    // 방장이 되면 결과를 보러 돌아온 사람에게 이것으로 답한다. 방장이 바뀌어도 새 방장이 같은 결과를 가지고 있다.
+    private GameState finishedState;
+    private string finishedSummaryJson;
 
     public bool IsActive { get; private set; }
 
@@ -85,6 +92,8 @@ public class PhotonGameBridge : IHostRequestReceiver
         queuedRequests.Clear();
         queuedNotifies.Clear();
         seenRefs.Clear();
+        finishedState = null;
+        finishedSummaryJson = null;
     }
 
     /// <summary>새 게임이 시작될 때 이전 게임의 보관 중인 요청과 알림을 버린다.</summary>
@@ -98,6 +107,8 @@ public class PhotonGameBridge : IHostRequestReceiver
         pendingAfk.Clear();
         queuedRequests.Clear();
         queuedNotifies.Clear();
+        finishedState = null;
+        finishedSummaryJson = null;
     }
 
     /// <summary>이 PC의 로비 호스트가 게임을 시작시켰다. 이 PC가 새 게임 호스트를 만들어도 된다.</summary>
@@ -160,6 +171,10 @@ public class PhotonGameBridge : IHostRequestReceiver
         // 게임 도중에 방장을 이어받는 중이면, 이어받기가 끝날 때까지 요청을 보관한다
         if (takeOverRoom != null) return;
 
+        // 결과를 보러 돌아온 사람의 요청은 끝난 게임의 결과로 답한다 (v1.3.3 8번)
+        AnswerResultRequests();
+        if (queuedRequests.Count == 0) return;
+
         if (gameHost == null || !gameHost.IsRunning) TryCreateHost();
         if (gameHost == null)
         {
@@ -184,6 +199,55 @@ public class PhotonGameBridge : IHostRequestReceiver
             }
             gameHost.OnRequest(gameId, request.Value);
         }
+    }
+
+    // ───────────── 결과 확인 대기 (v1.3.3 8번) ─────────────
+
+    // 진행 중인 게임이 없을 때, 결과를 기다리는 사람(LocalLobbyHost.IsWaitingResult)이 보낸 요청을 꺼내 답한다.
+    // 상태 요청(GAME_STATE_REQUEST)에는 마무리 알림과 끝난 게임 상태를 보내고, 나머지 요청은 버린다. 다른 사람의 요청은 순서대로 남겨 둔다.
+    private void AnswerResultRequests()
+    {
+        if (gameHost != null && gameHost.IsRunning) return;
+
+        int count = queuedRequests.Count;
+        for (int i = 0; i < count; i++)
+        {
+            KeyValuePair<PlayerRef, string> request = queuedRequests.Dequeue();
+            long gameId = connection.Registry.GameIdOfRef(request.Key.PlayerId);
+            if (!LocalLobbyHost.Instance.IsWaitingResult(gameId))
+            {
+                queuedRequests.Enqueue(request);
+                continue;
+            }
+
+            if (ReadType(request.Value) == "GAME_STATE_REQUEST") SendResult(gameId);
+        }
+    }
+
+    // 돌아온 사람에게 마무리 알림(잠수로 탈주 처리한 사람)을 먼저, 끝난 게임 상태를 그다음에 보낸다. 화면은 상태를 받으면 결과 창을 띄운다. (GameManager.SyncGameState)
+    private void SendResult(long gameId)
+    {
+        if (finishedState == null || !finishedState.IsGameOver || finishedSummaryJson == null)
+        {
+            // 이 PC가 끝난 게임의 결과를 모른다 (게임이 끝난 뒤 들어온 사람이 방장이 됨 등). 끝난 게임에 늦게 온 요청과 같게 답한다
+            Log($"끝난 게임의 결과가 이 PC에 없어 {gameId}번에게 보여 주지 못했습니다");
+            Deliver(gameId, GameMessageType.GAME_ERROR,
+                JsonConvert.SerializeObject(new GameErrorResponse { type = "GAME_ERROR", code = "GAME_OVER", message = "이미 끝난 게임이에요" }));
+        }
+        else
+        {
+            Deliver(gameId, GameMessageType.GAME_SUMMARY, finishedSummaryJson);
+            Deliver(gameId, GameMessageType.GAME_STATE_SYNC, JsonConvert.SerializeObject(new { gameState = finishedState }));
+            Log($"결과를 보러 돌아온 {gameId}번에게 끝난 게임의 결과를 보냈습니다");
+        }
+
+        LocalLobbyHost.Instance.ResultSeen(gameId);
+    }
+
+    private static string ReadType(string json)
+    {
+        try { return (string)JObject.Parse(json)["type"]; }
+        catch (Exception) { return null; }
     }
 
     // 진행 중인 방이 있고 게임 씬이 열려 있으면 게임 호스트를 만든다.
@@ -247,6 +311,14 @@ public class PhotonGameBridge : IHostRequestReceiver
         {
             Log("알 수 없는 게임 알림입니다: " + typeName);
             return;
+        }
+
+        // 끝난 게임의 결과를 기억해 둔다. 상태는 내 화면의 것을 그대로 가리킨다. 남은 알림을 다 반영하면 끝난 상태가 된다 (v1.3.3 8번)
+        if (type == GameMessageType.GAME_SUMMARY)
+        {
+            GameManager manager = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+            finishedState = manager != null ? manager.gameState : null;
+            finishedSummaryJson = json;
         }
 
         queuedNotifies.Enqueue(new KeyValuePair<GameMessageType, string>(type, json));

@@ -154,6 +154,16 @@ public class GameManager : Singleton<GameManager>
         // 이 화면을 조작하는 사람 플레이어를 지정하고, 플레이어 정보 카드, 보드, 말을 GameState에 맞춰 채웁니다. 
         screen.InitializeScreen(LocalPlayer.Id, maxRound);
 
+        // 이미 끝난 게임이다: 게임이 끝날 때 연결이 끊겨 있다가 결과를 보러 돌아왔다. 결과 창을 바로 띄운다 (v1.3.3 8번)
+        // 잠수 토스트는 결과 창이 마무리 알림(먼저 도착)을 읽어 띄운다.
+        if (gameState.IsGameOver)
+        {
+            Debug.Log("SyncGameState - 이미 끝난 게임입니다. 결과 창을 띄웁니다.");
+            screen.LogRanking();
+            screen.ShowGameResultPopup(ReturnToRoom);
+            return;
+        }
+
         if (gameState.TurnNumber == 1)
         {
             Debug.Log("SyncGameState - 최초 SyncGameState 이므로 StartGame을 호출합니다.");
