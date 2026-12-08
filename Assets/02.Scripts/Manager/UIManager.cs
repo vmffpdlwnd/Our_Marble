@@ -1456,6 +1456,9 @@ public class UIManager : MonoBehaviour
         if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id) && GameRecord.IsRecorded(ranked))
             GameRecord.Report(winner != null && winner.PlayerId == LocalPlayer.Id);
 
+        // 맞대조: 내 화면의 승자를 서버에 보낸다. 방장의 결과와 맞대 본 뒤에 기록된다 (v1.3.3 9번)
+        GameReport.SendMyResult(state, winner);
+
         // 확인 버튼을 누르거나 정해진 시간이 지나면 방(로비)으로 돌아간다.
         gameResult.Show(entries, () =>
         {

@@ -20,58 +20,214 @@ var LAST_REPORT_KEY = "LastReportedGame"; // 호스트가 마지막으로 보고
 var MOVED_TO_KEY = "MovedTo";             // 이메일을 바꿔 옮겨 간 옛 계정의 표시 (PlayFabIdentity.MovedToKey)
 var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 키의 이름
 
-// ───────────── 전적 보고 (v1.3.3 4번) ─────────────
+// ───────────── 전적 보고와 맞대조 (v1.3.3 4번, 9번) ─────────────
 //
-// 게임이 끝나면 호스트(방장 PC)가 참가자 모두의 결과를 한 번에 보고한다. (GameReport.cs)
-// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", won: true|false }, ... ], excluded: ["...", ...] }
+// 전적은 호스트(방장 PC)가 관리하지만, 바로 쓰지 않고 참가자의 보고와 맞대 본 뒤에 쓴다. (GameReport.cs)
+//
+//   1. 게임이 끝나면 호스트가 참가자 모두의 결과를 reportGame으로 보낸다. 서버는 판 번호별로 Title Internal Data에 적어 둔다.
+//   2. 참가자는 결과 창을 볼 때 자기 화면의 승자를 reportResult로 보낸다. 서버는 그 사람의 내부 데이터(MatchReport)에 적어 둔다.
+//      호스트보다 먼저 와도 된다. (한 사람은 게임 하나에만 있어서 한 칸이면 된다)
+//   3. 참가자 모두의 보고가 오면 바로, 안 온 사람이 있으면 호스트 보고 10분 뒤에 확정한다.
+//      서버 함수는 타이머가 없어서, 다음 보고나 settleGame(방장의 10분 뒤 호출, 로비 연결 때 호출)이 확정한다.
+//
+// 확정 규칙 (decide): 승자만 비교한다. 호스트의 표를 기본으로 하고, 다른 쪽 표가 더 많을 때만 그쪽을 따른다(표가 같으면 호스트).
+// 2명 판에서 서로 다르면 누가 맞는지 알 수 없어 무효다(아무도 기록하지 않는다). 보고가 안 온 사람은 비교에서 뺀다.
+// 탈주와 잠수 판정은 호스트만 아는 정보라 맞대 보지 않는다.
+//
+// 돌려주는 값: { ok: true, state: "pending" | "recorded" | "void" | "duplicate" | "gone" } 또는 { ok: false, reason: "..." }
+//   pending: 아직 확정하지 않았다   recorded: 확정해서 기록했다   void: 무효로 확정했다
+//   duplicate: 이미 보고한 판이다   gone: 이미 확정됐거나 없는 판이다
+//
+// 한 번 실행에 서버 API를 15번까지 부를 수 있다. 확정은 13번 안에 끝난다. (판 1 + 보고 3 + 판 지우기 1 + 전적 읽기/쓰기 8)
+// 같은 판을 두 곳에서 동시에 확정하면 두 번 셀 수 있다. 확정할 때 판을 먼저 지워서 그 틈을 줄인다.
+
+var GAME_KEY_PREFIX = "Game_";            // 호스트 보고를 적어 두는 Title Internal Data 이름 앞부분 (뒤에 판 번호)
+var MATCH_REPORT_KEY = "MatchReport";     // 참가자 보고를 적어 두는 내부 데이터 이름
+var SETTLE_AFTER_MS = 10 * 60 * 1000;     // 안 온 보고를 기다리는 시간 10분 (LocalLobbyHost.ResultHoldSeconds와 같다)
+var NONE = "none";                        // 사람 승자가 없다 (봇이 이김)
+
+// 호스트의 보고
+// 받는 값: { gameKey: "판 번호", players: [ { playFabId: "...", id: 게임 번호, won: true|false }, ... ] }
 //   players: 기록할 사람. 봇은 넣지 않는다. 2명 이상이어야 한다. 탈주한 사람은 won: false로 들어 있다
-//   excluded: 접속 중 AFK로 봇 취급해 기록하지 않는 사람 (v1.3.3 6번). 기록하지 않고, 보고한 사람이 참가자인지 볼 때만 쓴다
-// 돌려주는 값: { ok: true, recorded: 기록한 사람 수 } 또는 { ok: true, duplicate: true } (이미 보고한 판)
-//
-// 지금은 호스트가 보낸 결과를 믿는다. 호스트가 결과를 꾸미는 것은 v1.3.3 7번(맞대조)에서 막는다.
+//   id: 그 사람의 게임 번호. 참가자는 승자를 게임 번호로 보내서, 이것으로 계정을 찾는다
 handlers.reportGame = function (args) {
     var gameKey = args && args.gameKey;
     var players = args && args.players;
-    var excluded = (args && Array.isArray(args.excluded)) ? args.excluded : [];
 
-    if (typeof gameKey !== "string" || gameKey.length < 1 || gameKey.length > 64) return fail("BAD_GAME_KEY");
+    if (!isGameKey(gameKey)) return fail("BAD_GAME_KEY");
     if (!Array.isArray(players) || players.length > MAX_PLAYERS) return fail("BAD_PLAYERS");
     if (players.length < MIN_PLAYERS) return fail("BOT_GAME"); // 봇전은 기록하지 않는다 (v1.3.3 5번)
 
-    var winners = 0, includesCaller = false, seen = {};
+    var winners = 0, includesCaller = false, seenAccounts = {}, seenIds = {}, list = [];
     for (var i = 0; i < players.length; i++) {
         var p = players[i];
         if (!p || typeof p.playFabId !== "string" || p.playFabId.length === 0) return fail("BAD_PLAYER");
-        if (seen[p.playFabId]) return fail("DUPLICATE_PLAYER");
-        seen[p.playFabId] = true;
+        if (typeof p.id !== "number") return fail("BAD_PLAYER_ID");
+        if (seenAccounts[p.playFabId] || seenIds[p.id]) return fail("DUPLICATE_PLAYER");
+        seenAccounts[p.playFabId] = true;
+        seenIds[p.id] = true;
         if (p.won === true) winners++;
         if (p.playFabId === currentPlayerId) includesCaller = true;
+        list.push({ playFabId: p.playFabId, id: p.id, won: p.won === true });
     }
     if (winners > 1) return fail("TOO_MANY_WINNERS");
-    if (excluded.indexOf(currentPlayerId) >= 0) includesCaller = true; // 방장이 봇 취급돼도 그 판의 참가자다
     if (!includesCaller) return fail("CALLER_NOT_IN_GAME"); // 보고하는 호스트도 그 판의 참가자다
 
     // 같은 판을 두 번 보고하지 않는다 (방장이 바뀌거나 다시 보내도 한 번만 센다)
     var last = server.GetUserInternalData({ PlayFabId: currentPlayerId, Keys: [LAST_REPORT_KEY] });
-    if (last.Data && last.Data[LAST_REPORT_KEY] && last.Data[LAST_REPORT_KEY].Value === gameKey) return { ok: true, duplicate: true };
+    if (last.Data && last.Data[LAST_REPORT_KEY] && last.Data[LAST_REPORT_KEY].Value === gameKey) return { ok: true, state: "duplicate" };
 
-    var recorded = 0;
-    for (var j = 0; j < players.length; j++) {
-        var record = readRecord(players[j].playFabId);
-        server.UpdatePlayerStatistics({
-            PlayFabId: players[j].playFabId,
-            Statistics: [
-                { StatisticName: GAMES_STAT, Value: record.games + 1 },
-                { StatisticName: WINS_STAT, Value: record.wins + (players[j].won === true ? 1 : 0) }
-            ]
-        });
-        recorded++;
+    var game = { host: currentPlayerId, players: list, at: Date.now() };
+    var lastData = {};
+    lastData[LAST_REPORT_KEY] = gameKey;
+
+    // 참가자의 보고가 이미 다 와 있으면 적어 두지 않고 바로 확정한다
+    var reports = readReports(gameKey, game);
+    if (reports.missing === 0) {
+        server.UpdateUserInternalData({ PlayFabId: currentPlayerId, Data: lastData });
+        return { ok: true, state: finish(gameKey, game, reports.votes, false) };
     }
 
-    server.UpdateUserInternalData({ PlayFabId: currentPlayerId, Data: { LastReportedGame: gameKey } });
-    log.info("reportGame " + gameKey + ": " + recorded + "명 기록");
-    return { ok: true, recorded: recorded };
+    server.SetTitleInternalData({ Key: GAME_KEY_PREFIX + gameKey, Value: JSON.stringify(game) });
+    server.UpdateUserInternalData({ PlayFabId: currentPlayerId, Data: lastData });
+    log.info("reportGame " + gameKey + ": 호스트 보고를 받았습니다 (보고를 기다리는 사람 " + reports.missing + "명)");
+    return { ok: true, state: "pending" };
 };
+
+// 참가자의 보고
+// 받는 값: { gameKey: "판 번호", winnerId: 자기 화면의 승자 게임 번호 (사람 승자가 없으면 -1) }
+handlers.reportResult = function (args) {
+    var gameKey = args && args.gameKey;
+    var winnerId = args && args.winnerId;
+    if (!isGameKey(gameKey)) return fail("BAD_GAME_KEY");
+    if (typeof winnerId !== "number") return fail("BAD_WINNER");
+
+    var game = readGame(gameKey);
+    if (game) {
+        if (game.host === currentPlayerId) return { ok: true, state: "pending" }; // 호스트의 표는 호스트 보고다
+        if (!findPlayer(game, currentPlayerId)) return fail("CALLER_NOT_IN_GAME");
+    }
+
+    // 호스트 보고가 아직 없어도 적어 둔다. 호스트가 보고할 때 읽는다
+    var data = {};
+    data[MATCH_REPORT_KEY] = JSON.stringify({ gameKey: gameKey, winnerId: winnerId });
+    server.UpdateUserInternalData({ PlayFabId: currentPlayerId, Data: data });
+
+    if (!game) return { ok: true, state: "pending" }; // 호스트 보고 전이거나, 이미 확정된 판
+    return { ok: true, state: trySettle(gameKey, game) };
+};
+
+// 10분이 지났으면 확정한다. 판에 참가하지 않은 사람이 불러도 된다 (확정할 때가 됐는지는 서버가 정한다)
+// 받는 값: { gameKey: "판 번호" }
+handlers.settleGame = function (args) {
+    var gameKey = args && args.gameKey;
+    if (!isGameKey(gameKey)) return fail("BAD_GAME_KEY");
+
+    var game = readGame(gameKey);
+    if (!game) return { ok: true, state: "gone" };
+    return { ok: true, state: trySettle(gameKey, game) };
+};
+
+// 보고가 다 왔거나 10분이 지났으면 확정한다
+function trySettle(gameKey, game) {
+    var reports = readReports(gameKey, game);
+    var expired = Date.now() >= game.at + SETTLE_AFTER_MS;
+    if (reports.missing > 0 && !expired) return "pending";
+    return finish(gameKey, game, reports.votes, true);
+}
+
+// 확정해서 기록한다. stored: 판을 Title Internal Data에 적어 두었는지 (먼저 지운다)
+function finish(gameKey, game, votes, stored) {
+    if (stored) server.SetTitleInternalData({ Key: GAME_KEY_PREFIX + gameKey, Value: null });
+
+    var result = decide(game, votes);
+    if (result.isVoid) {
+        log.info("맞대조 " + gameKey + ": 2명 판에서 승자가 서로 달라 무효입니다");
+        return "void";
+    }
+
+    for (var i = 0; i < game.players.length; i++) {
+        var account = game.players[i].playFabId;
+        var record = readRecord(account);
+        server.UpdatePlayerStatistics({
+            PlayFabId: account,
+            Statistics: [
+                { StatisticName: GAMES_STAT, Value: record.games + 1 },
+                { StatisticName: WINS_STAT, Value: record.wins + (account === result.winner ? 1 : 0) }
+            ]
+        });
+    }
+
+    log.info("맞대조 " + gameKey + ": 승자 " + result.winner + (result.overruled ? " (호스트와 달라 다수를 따름)" : "")
+        + ", 참가자 보고 " + votes.length + "개, " + game.players.length + "명 기록");
+    return "recorded";
+}
+
+// 승자를 정한다. votes: 호스트를 뺀 참가자의 표 (계정 또는 NONE)
+// → { winner: 계정 또는 NONE, overruled: 호스트와 다른지 } 또는 { isVoid: true }
+function decide(game, votes) {
+    var hostVote = NONE;
+    for (var i = 0; i < game.players.length; i++)
+        if (game.players[i].won) hostVote = game.players[i].playFabId;
+
+    if (game.players.length === 2 && votes.length === 1 && votes[0] !== hostVote) return { isVoid: true };
+
+    var counts = {};
+    counts[hostVote] = 1;
+    for (var j = 0; j < votes.length; j++) counts[votes[j]] = (counts[votes[j]] || 0) + 1;
+
+    // 호스트의 표보다 많은 표를 받은 쪽이 하나뿐일 때만 따른다
+    var best = hostVote, bestCount = counts[hostVote], tied = false;
+    for (var key in counts) {
+        if (key === hostVote) continue;
+        if (counts[key] > bestCount) { best = key; bestCount = counts[key]; tied = false; }
+        else if (counts[key] === bestCount && best !== hostVote) tied = true;
+    }
+    if (tied) best = hostVote;
+    return { winner: best, overruled: best !== hostVote };
+}
+
+// 호스트를 뺀 참가자의 보고를 읽는다. 이 판의 보고가 아니면 안 온 것으로 본다
+// → { votes: [계정 또는 NONE, ...], missing: 안 온 사람 수 }
+function readReports(gameKey, game) {
+    var votes = [], missing = 0;
+    for (var i = 0; i < game.players.length; i++) {
+        var account = game.players[i].playFabId;
+        if (account === game.host) continue;
+
+        var report = null;
+        var data = server.GetUserInternalData({ PlayFabId: account, Keys: [MATCH_REPORT_KEY] });
+        var value = data && data.Data && data.Data[MATCH_REPORT_KEY] && data.Data[MATCH_REPORT_KEY].Value;
+        try { report = value ? JSON.parse(value) : null; } catch (e) { report = null; }
+
+        if (!report || report.gameKey !== gameKey) { missing++; continue; }
+        var winner = findPlayerById(game, report.winnerId);
+        votes.push(winner ? winner.playFabId : NONE); // 사람이 아닌 번호(봇, -1)는 사람 승자가 없다는 표다
+    }
+    return { votes: votes, missing: missing };
+}
+
+function readGame(gameKey) {
+    var name = GAME_KEY_PREFIX + gameKey;
+    var result = server.GetTitleInternalData({ Keys: [name] });
+    var value = result && result.Data && result.Data[name];
+    if (!value) return null;
+    try { return JSON.parse(value); } catch (e) { return null; }
+}
+
+function findPlayer(game, playFabId) {
+    for (var i = 0; i < game.players.length; i++) if (game.players[i].playFabId === playFabId) return game.players[i];
+    return null;
+}
+
+function findPlayerById(game, id) {
+    for (var i = 0; i < game.players.length; i++) if (game.players[i].id === id) return game.players[i];
+    return null;
+}
+
+function isGameKey(gameKey) {
+    return typeof gameKey === "string" && gameKey.length >= 1 && gameKey.length <= 64;
+}
 
 // ───────────── 이메일 변경: 데이터 넘김과 옛 계정 삭제 (v1.3.3 3번, PlayFabIdentity.ChangeEmailAsync) ─────────────
 //

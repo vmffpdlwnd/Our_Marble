@@ -45,6 +45,7 @@ public static class PhotonAutoStart
             {
                 _ = connection.Profile.SyncNicknameAsync(LocalPlayer.Nickname);
                 _ = connection.Profile.SyncRecordAsync(); // 전적을 받아 온다. 게임에서 돌아왔을 때는 방금 결과도 반영된다
+                _ = GameReport.SettlePendingAsync();       // 확정되지 않은 판이 10분 지났으면 확정한다 (v1.3.3 9번 맞대조)
             }
         }
     }
