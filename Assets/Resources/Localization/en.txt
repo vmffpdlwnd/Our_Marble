@@ -588,3 +588,7 @@ BBG치킨	BBG Chicken
 
 # ── 잠수 판정: 오랜 잠수로 패배 (v1.3.3, UIManager.ShowGameResultPopup) ──
 {0}님이 오랜 잠수로 패배 처리됐어요	{0} lost for being away too long
+
+# ── 결과 확인 대기 (v1.3.3, RoomSetupView.SetStartLock, LocalLobbyHost.HandleStartGame) ──
+결과 확인 대기 {0}	Waiting for results {0}
+결과를 확인하지 못한 사람을 기다리고 있어요	Waiting for players who haven't seen the results

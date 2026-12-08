@@ -87,6 +87,7 @@ public class RoomSetupView : UIView
     [SerializeField] private Button startButton;
     [SerializeField] private Button readyButton;
     [SerializeField] private TMP_Text readyLabel;
+    [SerializeField] private TMP_Text startLabel; // 결과 확인 대기 중에는 남은 시간을 보여 준다 (v1.3.3 8번)
     [SerializeField] private Button closeButton;
     [SerializeField] private Button applyButton;
     [SerializeField] private Button cancelButton;
@@ -170,6 +171,7 @@ public class RoomSetupView : UIView
         startButton = Find<Button>(w + "StartButton");
         readyButton = Find<Button>(w + "ReadyButton");
         readyLabel = Find<TMP_Text>(w + "ReadyButton/Label");
+        startLabel = Find<TMP_Text>(w + "StartButton/Label");
         closeButton = Find<Button>(w + "CloseButton");
         applyButton = Find<Button>(w + "ApplyButton");
         cancelButton = Find<Button>(w + "CancelButton");
@@ -667,7 +669,7 @@ public class RoomSetupView : UIView
         SetActive(startButton != null ? startButton.gameObject : null, isHost);
         SetActive(readyButton != null ? readyButton.gameObject : null, !isHost);
         RefreshHint(dirty);
-        if (startButton != null) startButton.interactable = CanStart() && !dirty;
+        if (startButton != null) startButton.interactable = CanStart() && !dirty && startLockSeconds == 0;
     }
 
     // 값을 한 칸씩 넘기는 화살표 한 쌍: index가 처음이면 이전을, 마지막(count - 1)이면 다음을 끈다. 방장이 아니면 화살표를 숨긴다.
@@ -754,6 +756,21 @@ public class RoomSetupView : UIView
     }
 
     private bool localReady;
+    private int startLockSeconds; // 결과 확인 대기가 끝나기까지 남은 초. 0이면 대기 중이 아니다 (v1.3.3 8번)
+
+    /// <summary>
+    /// 결과 확인 대기 중이면 시작 버튼을 끄고 남은 시간을 보여 준다. 0이면 원래대로 돌린다. (v1.3.3 8번)
+    /// 게임이 끝날 때 연결이 끊겨 있던 사람이 돌아와 결과를 볼 때까지(최대 10분) 새 게임을 시작할 수 없다.
+    /// </summary>
+    public void SetStartLock(int seconds)
+    {
+        startLockSeconds = Mathf.Max(0, seconds);
+        if (startLabel != null)
+            startLabel.text = startLockSeconds > 0
+                ? Loc.T("결과 확인 대기 {0}", $"{startLockSeconds / 60}:{startLockSeconds % 60:00}")
+                : Loc.T("게임 시작");
+        RefreshAll();
+    }
 
     /// <summary>이 화면의 플레이어가 준비한 상태인지 보여준다. (준비하기 ↔ 준비 취소)</summary>
     public void SetReady(bool ready)
