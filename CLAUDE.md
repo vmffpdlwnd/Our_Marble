@@ -68,7 +68,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 요청과 알림 메시지 | `Network/DTO/`, 보내고 받는 입구는 `Network/GameNetwork`, `Network/LobbyNetwork` |
 | 계정과 전적(PlayFab) | `Network/PlayFab/` (`PlayFabIdentity`, `PlayFabProfile`, `PlayFabRest`, `GameRecord`) |
 | 전적은 호스트가 관리 (v1.3.3, 봇전은 기록하지 않음: `GameRecord.IsRecorded`, 잠수 판정(라운드 기준, 절반 이상이면 탈주로 패배): `HostGameService.AwayRoundRatio`, `IsDeserted`, 기준 `RankingRules.DesertAwayRatio`, 승자 `RankingRules.FindWinner`, 끝날 때 알림 `GAME_SUMMARY`(`GameNetwork.LastSummary`, 결과 창 앞 토스트)) | `Network/PlayFab/GameReport` (방장이 게임 끝에 참가자 모두의 결과를 서버 함수 `reportGame`에 보고. `HostGameService.GameEnded`, 판 번호는 `GameState.GameKey`, 계정은 `PlayerRegistry.AccountIdOf`). 클라이언트는 전적을 받아 오기만 한다(`PlayFabProfile.SyncRecordAsync`) |
-| 서버 함수 (PlayFab CloudScript, Legacy) | `cloudscript/cloudscript.js` (저장소 맨 위. `reportGame`, `moveAccount`). Game Manager의 Revisions (Legacy)에 손으로 올린다. 비밀 키는 Title Internal Data `AdminSecretKey` |
+| 서버 함수 (PlayFab CloudScript, Legacy) | `cloudscript/cloudscript.js` (저장소 맨 위. `reportGame`, `moveAccount`). Game Manager의 Revisions (Legacy)에 손으로 올리고, 버전 중간에는 Live로 바꾸지 않는다(그 버전의 마지막 "배포 전 서버 적용과 확인"에서 바꾼다). 비밀 키는 Title Internal Data `AdminSecretKey` |
 | 로그인은 한 기기에서만 (v1.3.3 접속 규칙 1, 나중에 로그인한 기기가 이김) | `Network/PlayFab/LoginDevice` (기기 표시를 PlayFab 계정 데이터 `LoginDevice`에 기록하고 30초마다 확인). 기록과 확인은 `PhotonConnection.JoinLobby`의 `Device.ClaimOrVerifyAsync`, 주기 확인은 `PhotonConnection.Update`의 `Device.Tick`, 새 로그인은 `PhotonAutoStart`(로그인 씬)와 계정 변경 때 `Device.NewLogin`. 밀려나면 `PhotonLobbyBridge.LeaveForOtherDevice` → `SceneFlow.ToLogin` |
 | 한 사람은 게임 하나에만 (v1.3.3 접속 규칙 2, 하던 게임 방을 계정에 기억) | `Network/PlayFab/PlayingRoom` (PlayFab 계정 데이터 `PlayingRoom`, 로비 연결 때 `PhotonConnection.JoinLobby`에서 읽음). 기억하고 지우는 곳은 `PhotonLobbyBridge.LastGameRoom`, 다른 방 만들기와 입장 막기는 `PhotonLobbyBridge.BlockedByOtherGame` (`CreateRoomFlow`, `EnterRoomFlow`) |
 | 점검과 구버전 혼자 하기 (v1.3.1) | 판단은 `Network/PlayFab/MaintenanceRules` (PlayFab Title Data `Maintenance`), 읽기는 `PhotonConnection.JoinLobby`의 `CheckMaintenanceAsync`(결과 `Blocked`), 안내는 `PhotonLobbyBridge.BlockedMessage`, 로비 헤더 사유는 `LobbyConnectionStatus.OfflineReason` → `LobbyManager.OfflineText`. 로비와 대기방에서 2분마다 다시 읽기(v1.3.2)는 `PhotonLobbyBridge.TickMaintenance` → `PhotonConnection.RecheckMaintenanceAsync`, 게임 시작 직전 확인은 `PhotonLobbyBridge.StartGameAfterCheck` → 막히면 `LocalLobbyHost.RejectStart`(방 모두에게 알림) |
@@ -101,6 +101,6 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 ### 참고
 
 - 영문화(한/영 전환)는 v1.1.3으로 배포했다. (PR #27) 계획과 결정은 기획서 9.3.
-- 네트워크 버전은 `PhotonConnection.NetworkVersion`(현재 6, v1.3.3 접속 규칙에서 올림. v1.3.3 작업 중에는 다시 올리지 않는다). 방을 다루는 방식이 바뀌면 올려서 옛 빌드와 섞이지 않게 한다.
+- 네트워크 버전은 `PhotonConnection.NetworkVersion`(현재 6, v1.3.3 접속 규칙에서 올림. 배포 전 작업 중에만 올리고, 자주 올리지 않는다). 방을 다루는 방식이 바뀌면 올려서 옛 빌드와 섞이지 않게 한다.
 - 호스트 권위 방식과 요청 검증 순서는 [`docs/기획서.md`](docs/기획서.md) 5장.
 - 카드 에셋(ScriptableObject)은 인스펙터에서 고친 뒤 **File → Save Project**를 해야 파일에 저장된다. 안 하면 커밋에 빠진다.
