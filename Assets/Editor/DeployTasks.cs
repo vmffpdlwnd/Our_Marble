@@ -125,7 +125,7 @@ public static class DeployTasks
     {
         development = false;
 
-        // 사용자가 만든 빌드 프로필(예: Assets/Settings/Build Profiles/Windows.asset)이 활성이면 플랫폼을 바꿀 때 그 설정이 섞인다.
+        // 사용자가 만든 빌드 프로필이 활성이면 플랫폼을 바꿀 때 그 설정(개발 빌드 등)이 섞인다. (개발 빌드가 켜진 Windows 프로필이 있었다가 지웠다)
         // 배포는 위쪽 "플랫폼" 프로필로 한다.
         BuildProfile activeProfile = BuildProfile.GetActiveBuildProfile();
         if (activeProfile != null)
