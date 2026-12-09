@@ -74,6 +74,19 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// </summary>
     public MaintenanceCheck Blocked { get; private set; } = MaintenanceCheck.Open;
 
+    /// <summary>
+    /// 마지막으로 읽은 내 경고와 제재 단계 (v1.3.3 11번, SanctionRules). 로비에 연결할 때, 로비와 대기방에서 점검을 다시 읽을 때, 방을 만들기 직전에 읽는다.
+    /// 온라인 차단(4~7단계)이면 Blocked에 Banned로 남기고 점검처럼 혼자 하기로 보낸다. 방 생성 불가(0~3단계)는 방 만들기만 막는다. (PhotonLobbyBridge)
+    /// 읽지 못하면 마지막 값을 그대로 쓴다.
+    /// </summary>
+    public SanctionState Sanction { get; private set; } = SanctionState.None;
+
+    /// <summary>
+    /// 개발용 (v1.3.3 11번): 점검 표시(on: true)를 무시하고 연결한다. F2 창에서 켠다. 에디터와 개발 빌드에서만 쓴다.
+    /// 배포 직전에 서버를 닫아 둔 채(점검) 새 서버 함수를 확인하려고 둔다. 구버전과 온라인 차단은 무시하지 않는다.
+    /// </summary>
+    public bool IgnoreMaintenance { get; set; }
+
     /// <summary>개발용: 테스트 창에서 연결을 끈 뒤로는 자동으로 켜지 않는다</summary>
     public bool AutoStartDisabled { get; set; }
 
@@ -151,6 +164,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Profile.ResetForAccountChange();
             Device.NewLogin();
             Playing.NewLogin();
+            Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
 
@@ -283,6 +297,15 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
                 ? $"구버전이라 Photon에 연결하지 않습니다 (내 네트워크 버전 {NetworkVersion})"
                 : $"서버 점검 중이라 Photon에 연결하지 않습니다 (끝나는 시각 {(Blocked.EndTime.HasValue ? Blocked.EndTime.Value.ToString("o") : "없음")})");
             await Disconnect(); // 이미 연결돼 있던 것이 있으면 정리한다 (다른 실패와 같게)
+            return false;
+        }
+
+        // 경고와 제재 단계 (v1.3.3 11번): 온라인 차단(4~7단계) 중이면 점검처럼 연결하지 않는다. (방 생성 불가는 방을 만들 때 막는다)
+        Blocked = await CheckSanctionAsync();
+        if (Blocked.IsBlocked)
+        {
+            Add($"온라인 차단 중이라 Photon에 연결하지 않습니다 ({Sanction.Level}단계, 끝나는 시각 {Blocked.EndTime?.ToString("o")})");
+            await Disconnect();
             return false;
         }
 
@@ -515,7 +538,43 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         }
 
         string json = (string)result.Data?["Data"]?[MaintenanceRules.TitleDataKey];
-        return MaintenanceRules.Evaluate(json, MaintenanceRules.ParseNetworkVersion(NetworkVersion));
+        MaintenanceCheck check = MaintenanceRules.Evaluate(json, MaintenanceRules.ParseNetworkVersion(NetworkVersion));
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 개발용 점검 무시 (v1.3.3 11번). 점검만 무시하고 구버전은 그대로 막는다 (옛 빌드로 새 서버 함수를 부르지 않게)
+        if (IgnoreMaintenance && check.Block == MaintenanceBlock.Maintenance)
+        {
+            Add("[개발용] 점검 중이지만 점검 무시가 켜져 있어 연결합니다");
+            return MaintenanceCheck.Open;
+        }
+#endif
+        return check;
+    }
+
+    /// <summary>
+    /// 내 경고와 제재 단계를 PlayFab 읽기 전용 데이터에서 다시 읽는다 (v1.3.3 11번). 온라인 차단 중이면 막힌 결과(Banned)를 돌려준다.
+    /// 방을 만들기 직전에도 부른다(PhotonLobbyBridge). 단계는 판이 확정될 때 서버가 바꿔서, 로비에 들어온 뒤에 바뀌었을 수 있다.
+    /// 읽지 못하면 마지막으로 읽은 값으로 판단한다. (한 번도 못 읽었으면 막지 않는다)
+    /// </summary>
+    public async Task<MaintenanceCheck> CheckSanctionAsync()
+    {
+        PlayFabRest.Result result = await Identity.CallAsync("/Client/GetUserReadOnlyData", new { Keys = new[] { SanctionRules.UserDataKey } });
+        if (result.Ok)
+        {
+            string json = (string)result.Data?["Data"]?[SanctionRules.UserDataKey]?["Value"];
+            SanctionState read = SanctionRules.Parse(json);
+            if (read.Level != Sanction.Level || read.Until != Sanction.Until)
+                Add(read.Level < 0 ? "경고 단계 없음" : $"경고 단계 {read.Level}, 제재 끝 {(read.Until.HasValue ? read.Until.Value.ToLocalTime().ToString("MM/dd HH:mm") : "없음")}");
+            Sanction = read;
+        }
+        else
+        {
+            Add($"경고 단계를 읽지 못해 마지막 값으로 판단합니다 ({result.ErrorCode})");
+        }
+
+        return Sanction.IsOnlineBanned(DateTimeOffset.UtcNow)
+            ? new MaintenanceCheck { Block = MaintenanceBlock.Banned, EndTime = Sanction.Until }
+            : MaintenanceCheck.Open;
     }
 
     /// <summary>
@@ -526,6 +585,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public async Task<MaintenanceCheck> RecheckMaintenanceAsync()
     {
         MaintenanceCheck check = await CheckMaintenanceAsync();
+        if (!check.IsBlocked) check = await CheckSanctionAsync(); // 온라인 차단도 같이 본다 (v1.3.3 11번). 판이 확정되며 로비에 있는 동안 걸릴 수 있다
         if (check.IsBlocked) Blocked = check;
         return check;
     }
