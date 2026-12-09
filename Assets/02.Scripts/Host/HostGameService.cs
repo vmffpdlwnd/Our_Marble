@@ -155,6 +155,15 @@ public class HostGameService : IHostRequestReceiver
         return state.PlayerStates.Where(IsDeserted).Select(p => p.PlayerId).ToList();
     }
 
+    // 파산 신청(탈주)한 사람. 통행료를 못 내서 파산한 것(IsBankrupt)과 구별한다 (v1.3.3 11번)
+    private readonly HashSet<long> declaredBankruptcy = new HashSet<long>();
+
+    /// <summary>
+    /// 이 호스트가 받은 파산 신청(탈주)인지. 전적 보고가 경고 단계의 "끝까지 한 판"에서 뺄 때 쓴다. (GameReport)
+    /// 방장이 바뀌면 새 방장은 그 전의 파산 신청을 모른다(잠수 라운드처럼 새로 센다). 그때는 끝까지 한 판으로 세져서 단계가 내려가는 쪽으로만 틀린다.
+    /// </summary>
+    public bool DeclaredBankruptcy(long playerId) => declaredBankruptcy.Contains(playerId);
+
     // 사람이 직접 고른 입력으로 세는 요청. 화면이 대신 보낸 요청(DRAW_CARD, 시간이 끝난 매각)과 상태 요청, 자리 비움은 세지 않는다
     private static readonly HashSet<string> DecisionRequests = new HashSet<string>
     {
@@ -1124,6 +1133,7 @@ public class HostGameService : IHostRequestReceiver
         Broadcast(GameMessageType.BANKRUPTCY_DECLARED, new BankruptcyDeclaredBroadcast { playerId = senderId });
 
         BankruptResult result = TradeRules.DeclareBankruptcy(state, gameData, player);
+        if (result != BankruptResult.AlreadyBankrupt) declaredBankruptcy.Add(player.PlayerId);
         Debug.Log($"[HostGameService] 파산 신청: {player.Nickname} (최종 {player.FinalRank}위)");
 
         if (result == BankruptResult.LastPlayerLeft)

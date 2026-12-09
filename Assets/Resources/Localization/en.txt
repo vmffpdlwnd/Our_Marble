@@ -562,6 +562,13 @@ BBG치킨	BBG Chicken
 새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요	A new version is out. You can't start a game until you update
 새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요	A new version is out. Only solo play is available until you update
 
+# ── 경고와 제재 단계 (v1.3.3 11번, PhotonLobbyBridge.BannedMessage, RoomBanMessage, LobbyManager.OfflineText) ──
+오프라인 (온라인 제한)	Offline (online restricted)
+다른 결과를 보고해서 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요	Online play is restricted until {0} for reporting a different result. Only solo play is available. If this is a mistake, let us know on the itch.io board
+다른 결과를 보고해서 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요	Online play is restricted until {0} for reporting a different result. You can't start a game
+다른 결과를 보고해서 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요	You can't create a room for {0} min for reporting a different result. You can still join other rooms
+방장이 지금 게임을 시작할 수 없어요	The host can't start a game right now
+
 # ── 접속 규칙: 로그인은 한 기기에서만 (v1.3.3, PhotonLobbyBridge.LeaveForOtherDevice) ──
 다른 기기에서 같은 계정으로 로그인해서 연결을 끊었어요	You were signed out because this account signed in on another device
 

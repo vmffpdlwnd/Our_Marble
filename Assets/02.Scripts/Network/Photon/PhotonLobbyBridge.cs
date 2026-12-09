@@ -265,8 +265,8 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         if (InLobbyList && !busy && !leaving)
         {
             // 로비: 연결할 때와 같이 혼자 하기로 바꾼다
-            Log(check.Block == MaintenanceBlock.Outdated ? "로비에 있는 동안 구버전이 됐습니다" : "로비에 있는 동안 서버 점검이 시작됐습니다");
-            await FallbackToLocal("점검 중이거나 구버전입니다", null, StartedMessage(check));
+            Log($"로비에 있는 동안 {BlockName(check)}(으)로 막혔습니다");
+            await FallbackToLocal(BlockName(check), null, StartedMessage(check));
             return;
         }
 
@@ -275,8 +275,8 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             // 대기방: 방은 그대로 두고 알리기만 한다. 시작은 방장이 누를 때 다시 읽어서 막는다 (StartGameAfterCheck)
             Log("대기방에 있는 동안 점검 표시가 켜졌습니다. 게임 시작을 막습니다");
             roomMaintenanceNoticed = true;
-            Notify("MAINTENANCE", check.Block == MaintenanceBlock.Outdated
-                ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+            Notify("MAINTENANCE", check.Block == MaintenanceBlock.Outdated ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+                : check.Block == MaintenanceBlock.Banned ? BannedRoomMessage(check)
                 : "서버 점검이 시작됐어요. 점검이 끝날 때까지 게임을 시작할 수 없어요");
         }
     }
@@ -297,9 +297,10 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
         if (check.IsBlocked)
         {
-            Log(check.Block == MaintenanceBlock.Outdated ? "구버전이라 게임 시작을 막았습니다" : "서버 점검 중이라 게임 시작을 막았습니다");
-            host.RejectStart(senderId, "MAINTENANCE", check.Block == MaintenanceBlock.Outdated
-                ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+            Log($"{BlockName(check)}(이)라 게임 시작을 막았습니다");
+            // 온라인 차단은 방장 한 사람의 일이라, 방 사람 모두에게 이유를 밝히지 않고 시작할 수 없다고만 알린다
+            host.RejectStart(senderId, "MAINTENANCE", check.Block == MaintenanceBlock.Outdated ? "새 버전이 나왔어요. 업데이트 전에는 게임을 시작할 수 없어요"
+                : check.Block == MaintenanceBlock.Banned ? "방장이 지금 게임을 시작할 수 없어요"
                 : "서버 점검 중이라 게임을 시작할 수 없어요");
             return;
         }
@@ -317,6 +318,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private static string StartedMessage(MaintenanceCheck check)
     {
         if (check.Block == MaintenanceBlock.Outdated) return Loc.T("새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요");
+        if (check.Block == MaintenanceBlock.Banned) return BannedMessage(check);
         if (check.EndTime.HasValue) return Loc.T("서버 점검이 시작돼 혼자 하기로 바꿨어요 ({0}까지)", check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm"));
         return Loc.T("서버 점검이 시작돼 혼자 하기로 바꿨어요");
     }
@@ -336,7 +338,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             // 연결되기까지 시간이 걸리거나 한 번 실패해도 곧바로 혼자 하기로 넘기지 않고, 정해 둔 시간 동안 다시 해 본다.
             if (!await EnsureLobbyWithRetry(RejoinRules.LobbyGiveUpSeconds(everOnline, LobbyFirstConnectSeconds, LobbyGiveUpSeconds)))
             {
-                if (connection.Blocked.IsBlocked) await FallbackToLocal("점검 중이거나 구버전입니다", null, BlockedMessage(connection.Blocked));
+                if (connection.Blocked.IsBlocked) await FallbackToLocal(BlockName(connection.Blocked), null, BlockedMessage(connection.Blocked));
                 else await FallbackToLocal("로비에 연결하지 못했습니다");
                 return;
             }
@@ -425,8 +427,37 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private static string BlockedMessage(MaintenanceCheck check)
     {
         if (check.Block == MaintenanceBlock.Outdated) return Loc.T("새 버전이 나왔어요. 업데이트 전에는 혼자 하기만 할 수 있어요");
+        if (check.Block == MaintenanceBlock.Banned) return BannedMessage(check);
         if (check.EndTime.HasValue) return Loc.T("서버 점검 중이라 혼자 하기로 시작해요 ({0}까지)", check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm"));
         return Loc.T("서버 점검 중이라 혼자 하기로 시작해요");
+    }
+
+    // ───────────── 경고와 제재 단계 안내 (v1.3.3 11번) ─────────────
+    // 시각과 남은 시간이 들어가 번역표에서 찾을 수 없으므로 여기서 번역해서 넘긴다. (점검 안내와 같다)
+
+    // 로그와 혼자 하기 전환 사유에 쓰는 이름
+    private static string BlockName(MaintenanceCheck check) =>
+        check.Block == MaintenanceBlock.Outdated ? "구버전" : check.Block == MaintenanceBlock.Banned ? "온라인 차단" : "서버 점검";
+
+    // 온라인 차단(4~7단계)으로 혼자 하기가 될 때. 이유, 끝나는 시각, 이의 제기 길을 같이 알린다
+    private static string BannedMessage(MaintenanceCheck check)
+    {
+        string until = check.EndTime.HasValue ? check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm") : "?";
+        return Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요", until);
+    }
+
+    // 대기방에 있는 동안 온라인 차단이 걸렸을 때. 방은 그대로 두고 알리기만 한다 (점검과 같다)
+    private static string BannedRoomMessage(MaintenanceCheck check)
+    {
+        string until = check.EndTime.HasValue ? check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm") : "?";
+        return Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요", until);
+    }
+
+    // 방 생성 불가(0~3단계)로 방 만들기를 막을 때. 남은 시간과 다른 사람의 방에는 들어갈 수 있다는 것을 알린다
+    private static string RoomBanMessage(SanctionState sanction)
+    {
+        int minutes = SanctionRules.RemainingMinutes(sanction, DateTimeOffset.UtcNow);
+        return Loc.T("다른 결과를 보고해서 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요", minutes);
     }
 
     private void OnSessionsChanged()
@@ -549,6 +580,24 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             if (await BlockedByOtherGame(null))
             {
                 DeliverError("IN_OTHER_GAME", OtherGameMessage);
+                return;
+            }
+
+            // 경고와 제재 단계 (v1.3.3 11번): 단계는 판이 확정될 때 서버가 바꾸므로, 만들기 직전에 다시 읽는다
+            MaintenanceCheck banned = await connection.CheckSanctionAsync();
+            if (banned.IsBlocked)
+            {
+                // 로비에 있는 동안 온라인 차단이 걸렸다. 점검이 시작됐을 때와 같이 혼자 하기로 바꾸고, 만들던 방은 이 PC에서 만든다
+                var replay = new List<string> { json };
+                replay.AddRange(queued);
+                queued.Clear();
+                await FallbackToLocal(BlockName(banned), replay, StartedMessage(banned));
+                return;
+            }
+            if (connection.Sanction.IsRoomBanned(DateTimeOffset.UtcNow))
+            {
+                Log($"경고 {connection.Sanction.Level}단계의 방 생성 불가 중이라 방을 만들지 않습니다");
+                DeliverError("ROOM_BANNED", RoomBanMessage(connection.Sanction));
                 return;
             }
 

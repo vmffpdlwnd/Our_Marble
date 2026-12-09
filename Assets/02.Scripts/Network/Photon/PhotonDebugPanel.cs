@@ -144,6 +144,23 @@ public class PhotonDebugPanel : MonoBehaviour
         }
         GUILayout.EndHorizontal();
 
+        // 점검 무시 (v1.3.3 11번): 배포 직전에 서버를 닫아 둔 채(점검 on) 새 서버 함수를 확인할 때 켠다. 켜거나 끈 뒤 "로비 다시 입장"을 누른다.
+        // 점검만 무시하고 구버전과 온라인 차단은 그대로 막는다. 끄려면 다시 누른다 (앱을 다시 켜면 꺼진다)
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("점검", GUILayout.Width(110));
+        if (GUILayout.Button(conn.IgnoreMaintenance ? "● 점검 무시 (켜짐)" : "점검 무시 (꺼짐)")) conn.IgnoreMaintenance = !conn.IgnoreMaintenance;
+        GUILayout.Label($"지금: {conn.Blocked.Block}", GUILayout.Width(150));
+        GUILayout.EndHorizontal();
+
+        // 경고와 제재 단계 (v1.3.3 11번): 마지막으로 읽은 값. 운영자가 Game Manager에서 고친 뒤 "다시 읽기"로 확인한다
+        GUILayout.BeginHorizontal();
+        SanctionState sanction = conn.Sanction;
+        System.DateTimeOffset now = System.DateTimeOffset.UtcNow;
+        string ban = sanction.IsOnlineBanned(now) ? "온라인 차단" : sanction.IsRoomBanned(now) ? "방 생성 불가" : "제재 없음";
+        GUILayout.Label(sanction.Level < 0 ? "경고 단계 없음" : $"경고 {sanction.Level}단계, {ban} (남은 {sanction.Remaining(now):d\\.hh\\:mm\\:ss})");
+        if (GUILayout.Button("다시 읽기", GUILayout.Width(80))) _ = conn.CheckSanctionAsync();
+        GUILayout.EndHorizontal();
+
         GUILayout.BeginHorizontal();
         GUI.enabled = conn.Current == PhotonConnection.ConnectionState.Disconnected || conn.Current == PhotonConnection.ConnectionState.InLobby;
         if (GUILayout.Button(conn.Current == PhotonConnection.ConnectionState.InLobby ? "로비 다시 입장" : "로비 입장"))

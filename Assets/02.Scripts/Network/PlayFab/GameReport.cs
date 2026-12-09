@@ -19,6 +19,8 @@ using UnityEngine;
 ///   탈주    파산 신청(파산)과, 잠수 라운드가 절반 이상인 사람(HostGameService.IsDeserted)은 패배다. 방장도 같은 규칙이다. (v1.3.3 7번)
 ///   승리    결과 창과 같다. 파산하지 않았고 탈주가 아닌 첫 등수(RankingRules.FindWinner)다. 1등이 탈주했으면 다음 등수가 승자다.
 ///   중복    판 번호(GameState.GameKey)를 같이 보내서, 서버가 같은 판을 두 번 세지 않는다.
+///   제재    확정할 때 서버가 경고와 제재 단계도 정한다 (v1.3.3 11번). 확정된 승자와 다른 승자를 보고하면 오르고, 탈주하지 않고 끝까지 한 판이면 내려가는 쪽으로 센다.
+///           그래서 탈주한 사람(deserted)을 같이 보낸다. 이 PC가 막고 안내하는 일은 SanctionRules와 PhotonLobbyBridge가 한다.
 ///
 /// 보고하지 못하면 다시 보내지 않는다. (로그만 남긴다) 호스트 보고가 실패한 판의 전적은 남지 않는다.
 /// </summary>
@@ -73,7 +75,14 @@ public static class GameReport
 
             if (deserted.Contains(player.PlayerId)) log($"전적 보고: {player.Nickname}은(는) 오랜 잠수로 탈주 처리해 패배를 기록합니다");
             // id: 참가자는 승자를 게임 번호로 보내서, 서버가 이것으로 계정을 찾는다 (v1.3.3 9번)
-            players.Add(new { playFabId = account, id = player.PlayerId, won = winner != null && winner.PlayerId == player.PlayerId });
+            // deserted: 탈주(파산 신청, 오랜 잠수)한 판은 경고 단계를 내리는 "끝까지 한 판"으로 세지 않는다 (v1.3.3 11번)
+            players.Add(new
+            {
+                playFabId = account,
+                id = player.PlayerId,
+                won = winner != null && winner.PlayerId == player.PlayerId,
+                deserted = deserted.Contains(player.PlayerId) || host.DeclaredBankruptcy(player.PlayerId),
+            });
         }
 
         if (players.Count < GameRecord.MinHumans) return;

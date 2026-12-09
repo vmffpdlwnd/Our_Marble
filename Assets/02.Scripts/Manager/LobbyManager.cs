@@ -845,13 +845,14 @@ public class LobbyManager : MonoBehaviour
             : connection == ConnectionState.Offline ? OfflineText() : "연결 끊김");
     }
 
-    // 오프라인 표시에 사유를 붙인다. 점검과 구버전은 연결 실패와 다르게 보인다 (v1.3.1)
+    // 오프라인 표시에 사유를 붙인다. 점검과 구버전, 온라인 차단은 연결 실패와 다르게 보인다 (v1.3.1, v1.3.3)
     private static string OfflineText()
     {
         switch (LobbyConnectionStatus.OfflineReason)
         {
             case MaintenanceBlock.Maintenance: return "오프라인 (점검 중)";
             case MaintenanceBlock.Outdated: return "오프라인 (업데이트 필요)";
+            case MaintenanceBlock.Banned: return "오프라인 (온라인 제한)"; // 경고와 제재 단계의 온라인 차단 (v1.3.3 11번)
             default: return "오프라인 (혼자 하기)";
         }
     }

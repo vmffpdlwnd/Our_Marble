@@ -3,12 +3,13 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-/// <summary>온라인을 막는 이유. 막히면 Photon에 연결하지 않고 혼자 하기로 시작한다.</summary>
+/// <summary>온라인을 막는 이유. 막히면 Photon에 연결하지 않고 혼자 하기로 시작한다. (온라인 차단도 같은 길로 혼자 하기로 보낸다)</summary>
 public enum MaintenanceBlock
 {
     None,        // 막지 않음 (평소처럼 연결)
     Maintenance, // 서버 점검 중
     Outdated,    // 구버전 (내 네트워크 버전이 minNetworkVersion보다 낮음)
+    Banned,      // 경고와 제재 단계의 온라인 차단 (v1.3.3 11번, SanctionRules). EndTime은 차단이 끝나는 시각
 }
 
 /// <summary>점검 확인 결과. EndTime은 점검이 끝나는 예정 시각이고, 모르면 null.</summary>
