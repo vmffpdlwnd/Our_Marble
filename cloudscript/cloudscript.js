@@ -2,8 +2,9 @@
 //
 // Our Marble 서버 함수 (PlayFab CloudScript, Legacy) — v1.3.3
 //
-// 올리는 곳: Game Manager → 타이틀 → Automation → CloudScript → Revisions (Legacy) → Upload new revision
-// 이 파일 전체를 올리고 새 리비전을 Live로 만든다. (기본 예제 스크립트는 쓰지 않는다. 예제 함수도 아무 클라이언트나 부를 수 있다)
+// 올리는 곳: Game Manager → 타이틀 → Live Ops → CloudScript → Revisions (Legacy) → Upload new revision
+// 이 파일 전체를 올리고 새 리비전을 Live로 만든다. Live로 바꾸는 때는 그 버전의 마지막 "배포 전 서버 적용과 확인"이다. (docs/작업규칙.md "배포 절차")
+// (기본 예제 스크립트는 쓰지 않는다. 예제 함수도 아무 클라이언트나 부를 수 있다)
 //
 // 클라이언트는 ExecuteCloudScript로 부른다. currentPlayerId는 부른 사람의 PlayFab ID로, 서버가 정해서 속일 수 없다.
 // 한 번 실행에 서버 API를 15번까지 부를 수 있다(Settings → Limits). http.request는 이 수에 들어가지 않는다.
