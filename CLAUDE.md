@@ -79,6 +79,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 웹 한글 입력 | `UI/Components/WebIMEInput` + `Assets/Plugins/WebGL/WebIMEInput.jslib` |
 | 웹 클립보드 복사 | `Util/ClipboardCopy` + `Assets/Plugins/WebGL/WebClipboard.jslib` |
 | 글꼴 도구, 동적 대체 글꼴 자동 비우기 | `Assets/Editor/FallbackFontTools`, `ExtractUsedChars` |
+| 배포 창 (v1.3.3, `Tools > 배포`: 웹과 Windows 빌드, butler로 itch.io `html5`, `windows` 채널에 올리기) | 창은 `Assets/Editor/DeployWindow`, 빌드 전 확인(AppId, 개발 빌드, Name Files As Hashes), 빌드, butler 올리기는 `Assets/Editor/DeployTasks`. 결과는 `Builds/v{버전}/Web`, `Windows` |
 | 개발용 창(에디터와 개발 빌드에서만) | `F1`: `UI/Debug/UIDebugPanel`, `F2`: `Network/Photon/PhotonDebugPanel` |
 
 ### 폴더
