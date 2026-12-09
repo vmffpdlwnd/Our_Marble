@@ -100,13 +100,36 @@ Unity 6 (6000.3), C#, URP 2D, uGUI, TextMesh Pro, DOTween, Newtonsoft.Json
   - 대체 글꼴은 에디터에서 실행하거나 빌드하면 그린 글자(방 목록의 `·`, 게임 중의 `●` 같은 기호)가 에셋에 저장되어 파일이 바뀐 것으로 잡힙니다. 그래서 **에디터에서 플레이를 멈출 때, Unity에서 다른 프로그램(Fork 등)으로 넘어갈 때, 에디터를 종료할 때 글자판을 자동으로 비웁니다.** (`FallbackFontTools`) 빌드에는 영향이 없습니다. 에디터가 비정상으로 종료됐거나 이 기능을 넣기 전에 쌓인 글자는 `Tools > Font > Reset Dynamic Fallback Font Data`로 비웁니다.
 - 같은 파일이 계속 잡히면 `git update-index --skip-worktree <경로>`로 숨깁니다.
 
-## 빌드 (WebGL)
+## 빌드와 배포 (웹, Windows)
+
+배포는 에디터의 **배포 창(`Tools > 배포`)**으로 합니다. 버튼 하나로 웹(WebGL)과 Windows를 차례로 빌드하고, itch.io 공식 업로드 도구 **butler**로 두 채널(`vmffpdlwnd35/our-marble:html5`, `vmffpdlwnd35/our-marble:windows`)에 올립니다. zip은 만들지 않습니다.
+
+**처음 한 번 PC마다**
+
+- [butler](https://itch.io/docs/butler/)를 설치하고 PATH에 넣습니다. PATH에 없으면 배포 창의 "찾기..."로 butler 위치를 고릅니다. (이 PC의 `EditorPrefs`에만 저장됩니다)
+- 명령 프롬프트에서 `butler login`을 한 번 합니다. 로그인 키는 butler가 PC에 보관하므로 저장소에는 두지 않습니다.
+- Fusion Hub에서 Photon AppId를 넣어 둡니다. (위 "개발 설정". AppId가 비어 있으면 배포 창이 빌드하지 않습니다)
+- itch.io 웹 채널은 처음 올린 뒤 한 번만 "브라우저에서 실행(This file will be played in the browser)"을 체크합니다. 같은 채널로 올리면 설정이 유지됩니다.
+
+**배포할 때**
+
+1. 배포 창에서 Version을 올리고 "적용"합니다. (`Edit > Project Settings > Player > Other Settings`의 Version이 바뀝니다. "+1"은 마지막 자리를 하나 올립니다) itch.io에 보이는 버전도 이 값으로 맞춰집니다(`--userversion`).
+2. 네트워크 버전(`PhotonConnection.NetworkVersion`)은 코드에서만 바꾸고, 창에는 지금 값만 보입니다. 올린 배포라면 새 빌드를 올린 뒤 PlayFab Title Data `Maintenance`의 `minNetworkVersion`을 바꿉니다.
+3. "웹 + Windows 빌드하고 올리기"를 누릅니다. 웹만, Windows만 하는 버튼과 "빌드만 하고 올리지 않기"(확인용 빌드)도 있습니다.
+4. 올리기가 끝나면 itch.io가 처리(processing)한 뒤 페이지에 반영됩니다. Changelog(데브로그)는 사람이 씁니다.
+
+**배포 창이 확인하는 것**
+
+- Photon AppId가 비어 있으면 빌드하지 않습니다. (`PhotonAppSettings.asset`이 저장소에 없어서, 새 PC에서 넣지 않고 빌드하면 온라인이 안 되는 빌드가 올라가기 때문입니다)
+- Development Build가 켜져 있으면 끄고 빌드할지 묻습니다. (개발용 창 F1, F2와 상태 비교 로그는 에디터와 개발 빌드에서만 나옵니다)
+- 웹 빌드는 **Name Files As Hashes를 켜고** 압축(Compression Format)은 **Disabled**로 둡니다. 꺼져 있거나 다르면 창이 맞추고, 바뀐 `ProjectSettings.asset`은 커밋합니다. (파일 이름이 빌드마다 달라져서 브라우저가 옛 파일을 쓰지 않습니다)
+- butler가 없거나 로그인하지 않았으면 빌드만 하고 올리기 전에 멈춥니다.
+- 둘 중 하나라도 빌드가 실패하면 아무것도 올리지 않습니다. (웹과 Windows 버전이 엇갈리지 않게)
+
+**그 밖에**
 
 - Build Settings에 씬을 `LoginScene`, `LobbyScene`, `GameScene` 순서로 등록해 둡니다. (`SceneFlow`가 등록된 씬만 불러오고, 씬 이름이 아니라 **경로**로 구분합니다. 씬 파일을 옮기거나 이름을 바꾸면 `SceneFlow`의 경로도 같이 고칩니다)
-- Web 빌드 설정에서 Compression Format을 **Disabled**로 둡니다. (itch.io 업로드용)
-- **Development Build는 끄고** 빌드합니다. (개발용 패널과 상태 비교 로그는 에디터와 개발 빌드에서만 나옵니다)
-- 버전은 `Edit > Project Settings > Player > Other Settings`의 Version에서 올립니다.
+- 결과는 `Builds/v{버전}/Web`, `Builds/v{버전}/Windows`에 만듭니다. (`Builds/`는 `.gitignore`에 포함) 빌드할 때마다 그 폴더를 비우고 새로 만듭니다.
+- 빌드 대상을 오가면 Unity가 `ProjectSettings/UnityConnectSettings.asset`을 바꿉니다. 의미 없는 변경이라 커밋에서 제외합니다. (창은 지금 열린 대상을 마지막에 빌드해서, 끝나면 원래 대상으로 돌아와 있습니다)
 - 웹 빌드에서도 Photon과 PlayFab 요청이 막히지 않는 것을 v1.1에서 확인했습니다. 배포 환경이나 브라우저가 바뀌면 다시 확인합니다.
-- 결과는 `Builds/` 폴더 안에 만듭니다. (`.gitignore`에 포함)
-- itch.io에는 결과 폴더의 **내용물**(`index.html` 등)을 zip으로 묶어 올립니다.
-- Windows 빌드는 Development Build를 끄고, 빌드 폴더 **전체**(`.exe`, `_Data` 폴더 등)를 zip으로 묶어 올립니다. 서명하지 않은 exe는 처음 실행할 때 Windows 보호(SmartScreen) 경고가 뜨며, "추가 정보 → 실행"으로 넘어갑니다.
+- Windows는 itch.io 앱(itch app)으로 설치한 사람에게 새 버전이 자동으로 받아집니다. 직접 받은 .exe는 다시 받아야 합니다. 서명하지 않은 exe는 처음 실행할 때 Windows 보호(SmartScreen) 경고가 뜨며, "추가 정보 → 실행"으로 넘어갑니다.
