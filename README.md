@@ -115,9 +115,9 @@ Unity 6 (6000.3), C#, URP 2D, uGUI, TextMesh Pro, DOTween, Newtonsoft.Json
 
 1. 배포 창에서 Version을 올리고 "적용"합니다. (`Edit > Project Settings > Player > Other Settings`의 Version이 바뀝니다. "+1"은 마지막 자리를 하나 올립니다) itch.io에 보이는 버전도 이 값으로 맞춰집니다(`--userversion`).
 2. 네트워크 버전(`PhotonConnection.NetworkVersion`)은 코드에서만 바꾸고, 창에는 지금 값만 보입니다. 올린 배포라면 새 빌드를 올린 뒤 PlayFab Title Data `Maintenance`의 `minNetworkVersion`을 바꿉니다.
-3. `File > Build Profiles`에서 올릴 플랫폼으로 전환하고, Unity 제목 줄이 그 플랫폼인지 확인한 뒤 "웹만" 또는 "Windows만" 빌드하고 올리기를 누릅니다. 다른 플랫폼도 같은 방법으로 한 번 더 합니다. "빌드만 하고 올리지 않기"(확인용 빌드)도 있습니다.
-   - ⚠️ 지금은 "웹 + Windows"와, 활성 플랫폼과 다른 대상의 빌드가 실패합니다. Unity는 활성 플랫폼의 스크립트 정의로 컴파일해서, Windows 상태에서 웹을 빌드하면 `WebGLInput`을 찾지 못합니다. ([작업 현황](docs/작업현황.md) "알려진 점")
-   - 배포 빌드의 Windows는 위쪽 "플랫폼"의 Windows로 합니다. 아래쪽 빌드 프로필 `Windows`는 개발 빌드가 켜져 있습니다.
+3. "웹 + Windows 빌드하고 올리기"를 누릅니다. 웹만, Windows만 하는 버튼과 "빌드만 하고 올리지 않기"(확인용 빌드)도 있습니다.
+   - 대상마다 활성 플랫폼을 바꾸고, Unity가 다시 컴파일한 뒤 이어서 빌드합니다. 지금 플랫폼을 먼저 빌드해서 전환은 한 번이고, 끝나면 마지막에 빌드한 플랫폼이 활성으로 남습니다. 전환할 때 몇 분 걸리니 그동안 다른 작업은 하지 않습니다. 멈추려면 "빌드 멈추기"를 누릅니다.
+   - 배포 빌드는 위쪽 "플랫폼" 프로필로 합니다. 아래쪽 빌드 프로필 `Windows`(개발 빌드가 켜져 있음)가 활성이면 창이 빌드하지 않습니다.
 4. 올리기가 끝나면 itch.io가 처리(processing)한 뒤 페이지에 반영됩니다. Changelog(데브로그)는 사람이 씁니다.
 
 **배포 창이 확인하는 것**
@@ -127,6 +127,8 @@ Unity 6 (6000.3), C#, URP 2D, uGUI, TextMesh Pro, DOTween, Newtonsoft.Json
 - 웹 빌드는 **Name Files As Hashes를 켜고** 압축(Compression Format)은 **Disabled**로 둡니다. 꺼져 있거나 다르면 창이 맞추고, 바뀐 `ProjectSettings.asset`은 커밋합니다. (파일 이름이 빌드마다 달라져서 브라우저가 옛 파일을 쓰지 않습니다)
 - butler가 없거나 로그인하지 않았으면 빌드만 하고 올리기 전에 멈춥니다.
 - 둘 중 하나라도 빌드가 실패하면 아무것도 올리지 않습니다. (웹과 Windows 버전이 엇갈리지 않게)
+- Development Build는 빌드를 시작할 때 정한 값을 웹과 Windows에 똑같이 씁니다. (Unity 6은 플랫폼마다 값이 따로라서, 두 번째 플랫폼에서 개발 빌드가 섞이지 않게)
+- 활성 플랫폼(Unity 제목 줄)과 빌드 대상이 다르면 빌드하지 않습니다. 플랫폼은 창이 바꿉니다.
 
 **그 밖에**
 

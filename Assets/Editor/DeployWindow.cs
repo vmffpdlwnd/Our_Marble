@@ -6,6 +6,7 @@ using UnityEngine;
 /// <summary>
 /// 배포 창 (메뉴 Tools > 배포).
 /// 버튼 하나로 웹(WebGL)과 Windows를 차례로 빌드하고, butler로 itch.io 두 채널(html5, windows)에 올린다.
+/// 대상마다 활성 플랫폼을 바꾸고 다시 컴파일이 끝난 뒤 빌드한다(DeployTasks "빌드 차례").
 ///
 /// 예전에는 버전 올리기, 웹 빌드, Windows 빌드, zip 묶기, itch.io에 두 번 올리기를 손으로 해서 빠뜨리거나 틀리기 쉬웠다.
 /// 게임 코드는 바꾸지 않는 도구이고, 실제 일(확인, 빌드, 올리기)은 DeployTasks가 한다. 이 창은 보여 주고 누르는 곳이다.
@@ -41,15 +42,15 @@ public class DeployWindow : EditorWindow
         Repaint();
     }
 
-    // 올리는 동안에는 상태(butler 출력)가 계속 바뀌므로 자주 다시 그린다
+    // 빌드하거나 올리는 동안에는 상태가 계속 바뀌므로 자주 다시 그린다
     private void OnInspectorUpdate()
     {
-        if (DeployTasks.IsPushing) Repaint();
+        if (DeployTasks.IsPushing || DeployTasks.IsBuilding) Repaint();
     }
 
     private void OnGUI()
     {
-        bool busy = DeployTasks.IsPushing;
+        bool busy = DeployTasks.IsPushing || DeployTasks.IsBuilding;
 
         DrawVersion(busy);
         EditorGUILayout.Space();
@@ -105,8 +106,12 @@ public class DeployWindow : EditorWindow
     private void DrawChecks()
     {
         EditorGUILayout.LabelField("빌드 전 확인", EditorStyles.boldLabel);
+        UnityEditor.Build.Profile.BuildProfile profile = UnityEditor.Build.Profile.BuildProfile.GetActiveBuildProfile();
+        Row("활성 플랫폼", profile == null, EditorUserBuildSettings.activeBuildTarget.ToString(),
+            $"빌드 프로필 \"{(profile != null ? profile.name : "")}\" (위쪽 플랫폼으로 바꿔 주세요)");
         Row("Photon AppId", DeployTasks.HasAppId, "있음", "비어 있음 (빌드하지 않아요)");
         Row("Development Build", !EditorUserBuildSettings.development, "꺼짐", "켜짐 (빌드할 때 물어봐요)");
+        // Unity 6은 Development Build 값이 플랫폼마다 따로다. 여기 보이는 것은 지금 플랫폼의 값이고, 빌드할 때 정한 값을 모든 대상에 쓴다.
         Row("Name Files As Hashes", PlayerSettings.WebGL.nameFilesAsHashes, "켜짐", "꺼짐 (웹 빌드할 때 켜요)");
         Row("웹 압축", PlayerSettings.WebGL.compressionFormat == WebGLCompressionFormat.Disabled, "Disabled", "켜짐 (웹 빌드할 때 꺼요)");
         Row("켜진 씬", DeployTasks.EnabledScenes().Length > 0, DeployTasks.EnabledScenes().Length + "개", "없음 (빌드하지 않아요)");
@@ -165,7 +170,15 @@ public class DeployWindow : EditorWindow
             }
         }
 
-        if (busy) EditorGUILayout.HelpBox("itch.io에 올리는 중이에요. 창을 닫아도 계속 올라갑니다.", MessageType.Info);
+        if (DeployTasks.IsBuilding)
+        {
+            EditorGUILayout.HelpBox("빌드하는 중이에요. 플랫폼을 바꾸면 Unity가 다시 컴파일한 뒤 이어서 빌드해요. 그동안 다른 작업은 하지 말아 주세요.", MessageType.Info);
+            if (GUILayout.Button("빌드 멈추기 (남은 대상은 빌드하지 않음)")) DeployTasks.CancelBuild();
+        }
+        else if (DeployTasks.IsPushing)
+        {
+            EditorGUILayout.HelpBox("itch.io에 올리는 중이에요. 창을 닫아도 계속 올라갑니다.", MessageType.Info);
+        }
 
         using (new EditorGUILayout.HorizontalScope())
         {
@@ -199,7 +212,7 @@ public class DeployWindow : EditorWindow
 
     private static void RunNow(bool web, bool windows, bool upload)
     {
-        if (!DeployTasks.ConfirmBeforeBuild(web)) return;
+        if (!DeployTasks.ConfirmBeforeBuild(web, out bool development)) return;
 
         string version = PlayerSettings.bundleVersion;
         List<DeployTasks.Target> order = DeployTasks.OrderTargets(web, windows);
@@ -213,30 +226,8 @@ public class DeployWindow : EditorWindow
             if (!go) return;
         }
 
-        var built = new List<DeployTasks.Target>();
-        foreach (DeployTasks.Target target in order)
-        {
-            if (!DeployTasks.Build(target, version))
-            {
-                EditorUtility.DisplayDialog("배포", $"{DeployTasks.Name(target)} 빌드가 실패해서 멈췄어요. Console을 확인해 주세요.", "확인");
-                return; // 하나라도 실패하면 아무것도 올리지 않는다 (웹과 Windows 버전이 엇갈리지 않게)
-            }
-            built.Add(target);
-        }
-
-        if (!upload)
-        {
-            DeployTasks.AddLog("빌드만 하고 올리지 않았어요.");
-            return;
-        }
-
-        if (butlerProblem != null)
-        {
-            DeployTasks.AddLog("빌드는 끝났고 올리지 않았어요: " + butlerProblem);
-            return;
-        }
-
-        DeployTasks.StartPush(built, version);
+        // 플랫폼 전환과 다시 컴파일을 건너 이어 가야 해서, 빌드는 DeployTasks가 차례대로 한다 (실패하면 아무것도 올리지 않는다)
+        DeployTasks.StartBuild(order, version, upload, development, butlerProblem);
     }
 
     // ───────────── 기록 ─────────────
@@ -247,7 +238,7 @@ public class DeployWindow : EditorWindow
         {
             EditorGUILayout.LabelField("기록", EditorStyles.boldLabel);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("지우기", GUILayout.Width(60))) DeployTasks.Log.Clear();
+            if (GUILayout.Button("지우기", GUILayout.Width(60))) DeployTasks.ClearLog();
         }
 
         logScroll = EditorGUILayout.BeginScrollView(logScroll, GUILayout.ExpandHeight(true));

@@ -7,6 +7,7 @@ using System.Text;
 using Fusion.Photon.Realtime;
 using Photon.Realtime;
 using UnityEditor;
+using UnityEditor.Build.Profile;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -19,7 +20,13 @@ using Debug = UnityEngine.Debug;
 /// (스크립트를 고쳐 Unity가 다시 컴파일하면 기록은 사라진다. 올리는 중이면 butler는 혼자 끝까지 간다)
 ///
 /// 로그인 키는 butler가 PC에 보관하므로 코드와 저장소에는 두지 않는다. (`butler login`을 PC마다 한 번)
+///
+/// 웹과 Windows를 한 번에 빌드할 때는 대상마다 활성 플랫폼을 바꾸고, 다시 컴파일(도메인 리로드)이 끝난 뒤 빌드한다.
+/// BuildPipeline.BuildPlayer는 대상이 달라도 지금 활성 플랫폼의 스크립트 정의(UNITY_WEBGL 등)로 컴파일하기 때문이다.
+/// (v1.3.3 배포 때 Windows 상태에서 웹을 빌드해 WebIMEInput의 WebGLInput을 찾지 못하고 실패했다)
+/// 리로드하면 static 값이 사라지므로, 남은 빌드(Job)와 기록(Log)은 SessionState에 두고 리로드 뒤 이어 간다.
 /// </summary>
+[InitializeOnLoad]
 public static class DeployTasks
 {
     // itch.io 프로젝트와 채널. butler는 폴더를 그대로 올리므로 zip은 만들지 않는다.
@@ -40,10 +47,37 @@ public static class DeployTasks
     public static readonly List<string> Log = new List<string>();
     public static event Action Changed;
 
+    // 플랫폼을 바꾸면 도메인 리로드로 static 값이 사라진다. 기록과 남은 빌드는 에디터를 끌 때까지 남는 SessionState에 둔다.
+    private const string LogKey = "OurMarble.Deploy.Log";
+    private const string JobKey = "OurMarble.Deploy.Job";
+
+    static DeployTasks()
+    {
+        string saved = SessionState.GetString(LogKey, "");
+        if (saved.Length > 0) Log.AddRange(saved.Split('\n'));
+
+        // 플랫폼 전환 뒤 리로드로 여기 왔으면, 남은 빌드를 이어 간다
+        Job job = LoadJob();
+        if (job != null)
+        {
+            job.awaitingReload = false;
+            SaveJob(job);
+            EditorApplication.delayCall += ContinueJobWhenReady;
+        }
+    }
+
     public static void AddLog(string line)
     {
         Log.Add($"[{DateTime.Now:HH:mm:ss}] {line}");
         if (Log.Count > 500) Log.RemoveRange(0, Log.Count - 500);
+        SessionState.SetString(LogKey, string.Join("\n", Log));
+        Changed?.Invoke();
+    }
+
+    public static void ClearLog()
+    {
+        Log.Clear();
+        SessionState.EraseString(LogKey);
         Changed?.Invoke();
     }
 
@@ -87,8 +121,22 @@ public static class DeployTasks
     /// <summary>
     /// 빌드해도 되는지 확인한다. 막을 것은 막고, 물을 것은 묻는다. false면 빌드하지 않는다.
     /// </summary>
-    public static bool ConfirmBeforeBuild(bool includesWeb)
+    public static bool ConfirmBeforeBuild(bool includesWeb, out bool development)
     {
+        development = false;
+
+        // 사용자가 만든 빌드 프로필(예: Assets/Settings/Build Profiles/Windows.asset)이 활성이면 플랫폼을 바꿀 때 그 설정이 섞인다.
+        // 배포는 위쪽 "플랫폼" 프로필로 한다.
+        BuildProfile activeProfile = BuildProfile.GetActiveBuildProfile();
+        if (activeProfile != null)
+        {
+            EditorUtility.DisplayDialog("배포",
+                $"빌드 프로필 \"{activeProfile.name}\"이(가) 활성화돼 있어서 빌드하지 않아요.\n\n" +
+                "File > Build Profiles에서 위쪽 \"플랫폼\"의 Web이나 Windows를 골라 활성화한 뒤 다시 해 주세요.",
+                "확인");
+            return false;
+        }
+
         if (!HasAppId)
         {
             EditorUtility.DisplayDialog("배포",
@@ -105,6 +153,7 @@ public static class DeployTasks
         }
 
         // 개발 빌드면 F1, F2 개발용 창과 상태 비교 로그가 배포판에 들어간다.
+        // Unity 6은 이 값이 플랫폼마다 따로라서, 여기서 정한 값을 모든 대상에 그대로 쓴다(Build의 development).
         if (EditorUserBuildSettings.development)
         {
             int choice = EditorUtility.DisplayDialogComplex("배포",
@@ -112,6 +161,7 @@ public static class DeployTasks
                 "끄고 빌드", "취소", "그대로 빌드");
             if (choice == 1) return false;
             if (choice == 0) EditorUserBuildSettings.development = false;
+            development = choice == 2;
         }
 
         if (includesWeb) ApplyWebSettings();
@@ -144,32 +194,39 @@ public static class DeployTasks
 
     // ───────────── 빌드 ─────────────
 
+    public static BuildTarget BuildTargetOf(Target target) =>
+        target == Target.Web ? BuildTarget.WebGL : BuildTarget.StandaloneWindows64;
+
+    private static BuildTargetGroup GroupOf(Target target) =>
+        target == Target.Web ? BuildTargetGroup.WebGL : BuildTargetGroup.Standalone;
+
+    public static bool IsActive(Target target) => EditorUserBuildSettings.activeBuildTarget == BuildTargetOf(target);
+
     /// <summary>
-    /// 지금 열려 있는 빌드 대상을 마지막에 빌드하도록 순서를 정한다.
-    /// 빌드 대상이 바뀌면 Unity가 에셋을 다시 읽어서 오래 걸리므로, 끝났을 때 원래 대상으로 돌아와 있게 한다.
+    /// 지금 활성인 플랫폼을 먼저 빌드하도록 순서를 정한다. 플랫폼 전환은 에셋을 다시 읽고 다시 컴파일해서 몇 분씩 걸리므로,
+    /// 둘을 빌드할 때 전환이 한 번만 일어나게 한다. (끝나면 마지막에 빌드한 플랫폼이 활성으로 남는다)
     /// </summary>
     public static List<Target> OrderTargets(bool web, bool windows)
     {
         var order = new List<Target>();
-        bool webActive = EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL;
-        if (webActive)
-        {
-            if (windows) order.Add(Target.Windows);
-            if (web) order.Add(Target.Web);
-        }
-        else
-        {
-            if (web) order.Add(Target.Web);
-            if (windows) order.Add(Target.Windows);
-        }
+        if (web) order.Add(Target.Web);
+        if (windows) order.Add(Target.Windows);
+        if (order.Count == 2 && IsActive(Target.Windows)) order.Reverse();
         return order;
     }
 
     /// <summary>
-    /// 한 대상을 빌드한다. 옛 파일이 섞여 올라가지 않게 결과 폴더를 비우고 시작한다.
+    /// 한 대상을 빌드한다. 그 대상이 활성 플랫폼일 때만 한다(아니면 스크립트 정의가 틀린 채 컴파일된다).
+    /// 옛 파일이 섞여 올라가지 않게 결과 폴더를 비우고 시작한다.
     /// </summary>
-    public static bool Build(Target target, string version)
+    public static bool Build(Target target, string version, bool development)
     {
+        if (!IsActive(target))
+        {
+            AddLog($"{Name(target)} 빌드를 하지 않았어요: 활성 플랫폼이 {EditorUserBuildSettings.activeBuildTarget}이에요.");
+            return false;
+        }
+
         string dir = OutputDir(target, version);
         if (Directory.Exists(dir)) FileUtil.DeleteFileOrDirectory(dir);
         Directory.CreateDirectory(dir);
@@ -177,13 +234,14 @@ public static class DeployTasks
         var options = new BuildPlayerOptions
         {
             scenes = EnabledScenes(),
-            target = target == Target.Web ? BuildTarget.WebGL : BuildTarget.StandaloneWindows64,
+            target = BuildTargetOf(target),
+            targetGroup = GroupOf(target),
             // 웹은 폴더, Windows는 exe 파일 경로를 받는다. (exe 옆에 _Data 폴더가 생긴다)
             locationPathName = target == Target.Web ? dir : Path.Combine(dir, PlayerSettings.productName + ".exe"),
-            options = EditorUserBuildSettings.development ? BuildOptions.Development : BuildOptions.None,
+            options = development ? BuildOptions.Development : BuildOptions.None,
         };
 
-        AddLog($"{Name(target)} 빌드 시작 (v{version})");
+        AddLog($"{Name(target)} 빌드 시작 (v{version}{(development ? ", Development" : "")})");
         BuildReport report = BuildPipeline.BuildPlayer(options);
         BuildSummary summary = report.summary;
 
@@ -195,6 +253,178 @@ public static class DeployTasks
 
         AddLog($"{Name(target)} 빌드 완료: {summary.totalSize / (1024f * 1024f):0.0}MB, {summary.totalTime.TotalSeconds:0}초 → {dir}");
         return true;
+    }
+
+    // ───────────── 빌드 차례 (플랫폼 전환을 건너 이어 하기) ─────────────
+
+    [Serializable]
+    private class Job
+    {
+        public List<int> remaining = new List<int>(); // 남은 대상 (Target)
+        public List<int> built = new List<int>();     // 빌드가 끝난 대상
+        public string version;
+        public bool upload;
+        public bool development;
+        public string butlerProblem;                  // 비어 있지 않으면 빌드만 하고 올리지 않는다
+        public int switchedTo = -1;                   // 마지막으로 전환을 요청한 대상 (같은 대상으로 두 번 실패하면 멈춘다)
+        public bool awaitingReload;                   // 전환 뒤 리로드를 기다리는 중
+        public long switchedAtTicks;
+    }
+
+    // 전환 뒤 이 시간 안에 컴파일이 시작되지 않으면 리로드 없이 이어 간다 (이미 컴파일된 경우)
+    private static readonly TimeSpan ReloadWait = TimeSpan.FromSeconds(10);
+
+    public static bool IsBuilding => !string.IsNullOrEmpty(SessionState.GetString(JobKey, ""));
+
+    private static Job LoadJob()
+    {
+        string json = SessionState.GetString(JobKey, "");
+        return string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<Job>(json);
+    }
+
+    private static void SaveJob(Job job) => SessionState.SetString(JobKey, JsonUtility.ToJson(job));
+
+    private static void ClearJob()
+    {
+        SessionState.EraseString(JobKey);
+        EditorApplication.update -= WaitTick;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// 정한 순서대로 빌드를 시작한다. 플랫폼이 바뀌면 리로드 뒤 이어 가고, 다 끝나면 올린다.
+    /// </summary>
+    public static void StartBuild(List<Target> order, string version, bool upload, bool development, string butlerProblem)
+    {
+        var job = new Job { version = version, upload = upload, development = development, butlerProblem = butlerProblem ?? "" };
+        foreach (Target target in order) job.remaining.Add((int)target);
+        SaveJob(job);
+        Changed?.Invoke();
+        StepJob();
+    }
+
+    /// <summary>
+    /// 창의 "빌드 멈추기". 지금 하는 빌드는 끝까지 가지만 다음 대상으로 넘어가지 않는다.
+    /// </summary>
+    public static void CancelBuild()
+    {
+        if (!IsBuilding) return;
+        ClearJob();
+        AddLog("남은 빌드를 멈췄어요.");
+    }
+
+    private static void ContinueJobWhenReady()
+    {
+        EditorApplication.update -= WaitTick;
+        EditorApplication.update += WaitTick;
+    }
+
+    // 컴파일과 에셋 읽기가 끝날 때까지 기다렸다가 다음 단계를 한다
+    private static void WaitTick()
+    {
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+
+        Job job = LoadJob();
+        if (job == null)
+        {
+            EditorApplication.update -= WaitTick;
+            return;
+        }
+
+        if (job.awaitingReload)
+        {
+            // 리로드가 오면 이 도메인은 사라지고 static 생성자에서 이어 간다. 오지 않으면 잠깐 기다린 뒤 여기서 이어 간다.
+            if (DateTime.UtcNow.Ticks - job.switchedAtTicks < ReloadWait.Ticks) return;
+            job.awaitingReload = false;
+            SaveJob(job);
+        }
+
+        EditorApplication.update -= WaitTick;
+        StepJob();
+    }
+
+    private static void StepJob()
+    {
+        Job job = LoadJob();
+        if (job == null) return;
+
+        if (job.remaining.Count == 0)
+        {
+            FinishJob(job);
+            return;
+        }
+
+        var target = (Target)job.remaining[0];
+
+        if (!IsActive(target))
+        {
+            if (job.switchedTo == (int)target)
+            {
+                FailJob($"플랫폼을 {Name(target)}(으)로 바꾸지 못했어요. File > Build Profiles에서 바꾼 뒤 다시 해 주세요.");
+                return;
+            }
+
+            job.switchedTo = (int)target;
+            job.awaitingReload = true;
+            job.switchedAtTicks = DateTime.UtcNow.Ticks;
+            SaveJob(job);
+            AddLog($"플랫폼을 {Name(target)}(으)로 바꿔요. 다시 컴파일이 끝나면 이어서 빌드해요. (몇 분 걸릴 수 있어요)");
+
+            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(GroupOf(target), BuildTargetOf(target)))
+            {
+                FailJob($"플랫폼을 {Name(target)}(으)로 바꾸지 못했어요. 그 플랫폼의 빌드 지원 모듈이 설치돼 있는지 Unity Hub에서 확인해 주세요.");
+                return;
+            }
+
+            ContinueJobWhenReady();
+            return;
+        }
+
+        job.switchedTo = -1;
+        SaveJob(job);
+
+        if (!Build(target, job.version, job.development))
+        {
+            FailJob($"{Name(target)} 빌드가 실패해서 멈췄어요. Console을 확인해 주세요.");
+            return;
+        }
+
+        job.remaining.RemoveAt(0);
+        job.built.Add((int)target);
+        SaveJob(job);
+
+        // 다음 대상은 이번 빌드가 끝난 뒤 한 번 쉬고 한다 (빌드 직후 남은 일을 Unity가 먼저 마치게)
+        ContinueJobWhenReady();
+    }
+
+    // 하나라도 실패하면 아무것도 올리지 않는다 (웹과 Windows 버전이 엇갈리지 않게)
+    private static void FailJob(string message)
+    {
+        ClearJob();
+        AddLog(message + " 아무것도 올리지 않았어요.");
+        EditorUtility.DisplayDialog("배포", message, "확인");
+    }
+
+    private static void FinishJob(Job job)
+    {
+        ClearJob();
+        var built = new List<Target>();
+        foreach (int t in job.built) built.Add((Target)t);
+        AddLog($"빌드를 모두 마쳤어요. 지금 활성 플랫폼은 {EditorUserBuildSettings.activeBuildTarget}이에요.");
+
+        if (!job.upload)
+        {
+            AddLog("빌드만 하고 올리지 않았어요.");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(job.butlerProblem))
+        {
+            AddLog("빌드는 끝났고 올리지 않았어요: " + job.butlerProblem);
+            return;
+        }
+
+        StartPush(built, job.version);
     }
 
     public static string Name(Target target) => target == Target.Web ? "웹" : "Windows";
