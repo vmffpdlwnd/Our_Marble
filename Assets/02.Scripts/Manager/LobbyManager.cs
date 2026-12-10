@@ -237,7 +237,7 @@ public class LobbyManager : MonoBehaviour
         {
             CurrentRoom = null;
             PlayingRoomId = null;
-            ChatService.Clear(); // 지난 방의 채팅이 다음 방에 남지 않게 한다
+            ChatService.Room.Clear(); // 지난 방의 채팅이 다음 방에 남지 않게 한다
         }
         // 재접속으로 게임에 들어갔다 돌아온 경우 CurrentRoom은 없지만 PlayingRoomId는 있다. 이때도 방 안으로 본다.
         inRoom = CurrentRoom != null || PlayingRoomId != null;
@@ -306,7 +306,7 @@ public class LobbyManager : MonoBehaviour
         Net.OnGameStarted += HandleGameStarted;
         Net.OnLobbyError += HandleLobbyError;
         Net.OnChatBroadcast += HandleChatBroadcast;
-        ChatService.SendRequested = SendChat;
+        ChatService.Room.SendRequested = SendChat;
         
         Net.OnConnected += HandleConnected;
         PortraitLibrary.Changed += HandlePortraitChanged;
@@ -324,7 +324,7 @@ public class LobbyManager : MonoBehaviour
         Net.OnGameStarted -= HandleGameStarted;
         Net.OnLobbyError -= HandleLobbyError;
         Net.OnChatBroadcast -= HandleChatBroadcast;
-        if (ChatService.SendRequested == (System.Action<ChatMessage>)SendChat) ChatService.SendRequested = null;
+        if (ChatService.Room.SendRequested == (System.Action<ChatMessage>)SendChat) ChatService.Room.SendRequested = null;
         
         Net.OnConnected -= HandleConnected;
         PortraitLibrary.Changed -= HandlePortraitChanged;
@@ -742,7 +742,7 @@ public class LobbyManager : MonoBehaviour
         EndRequest();
         inRoom = false;
         CurrentRoom = null;
-        ChatService.Clear(); // 나간 방의 채팅은 지운다
+        ChatService.Room.Clear(); // 나간 방의 채팅은 지운다
         PlayingRoomId = null;
         if (roomSetup != null && roomSetup.IsOpen) roomSetup.Close();
         if (!requested) ShowToast("방에서 나왔어요");
@@ -781,7 +781,7 @@ public class LobbyManager : MonoBehaviour
     {
         var players = CurrentRoom?.Players;
         int index = players != null ? players.FindIndex(p => p.playerId == playerId) : -1;
-        ChatService.Receive(new ChatMessage
+        ChatService.Room.Receive(new ChatMessage
         {
             Sender = index >= 0 ? players[index].nickname : "알 수 없음",
             ColorIndex = Mathf.Max(0, index), // 색은 자리 순서로 정한다 (ApplyRoomSnapshot과 같다)

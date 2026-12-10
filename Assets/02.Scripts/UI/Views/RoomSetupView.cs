@@ -232,13 +232,13 @@ public class RoomSetupView : UIView
 
     private void OnEnable()
     {
-        ChatService.MessageReceived += OnChatMessage;
+        ChatService.Room.MessageReceived += OnChatMessage;
         RebuildChatLog(); // 닫혀 있던 동안 온 메시지까지 다시 그린다
     }
 
     private void OnDisable()
     {
-        ChatService.MessageReceived -= OnChatMessage;
+        ChatService.Room.MessageReceived -= OnChatMessage;
         foreach (var r in slots) HideBubble(r);
     }
 
@@ -878,7 +878,7 @@ public class RoomSetupView : UIView
         if (string.IsNullOrWhiteSpace(text)) return;
 
         var me = slotData[localSlot];
-        ChatService.Send(me.IsEmpty || string.IsNullOrEmpty(me.Name) ? Loc.T("나") : me.Name, me.ColorIndex, text);
+        ChatService.Room.Send(me.IsEmpty || string.IsNullOrEmpty(me.Name) ? Loc.T("나") : me.Name, me.ColorIndex, text);
     }
 
     private void OnChatMessage(ChatMessage message)
@@ -896,8 +896,8 @@ public class RoomSetupView : UIView
             var child = chatContent.GetChild(i);
             if (child != chatLineTemplate) Destroy(child.gameObject);
         }
-        foreach (var message in ChatService.History) AddChatLine(message, false);
-        SetActive(chatEmptyText, ChatService.History.Count == 0);
+        foreach (var message in ChatService.Room.History) AddChatLine(message, false);
+        SetActive(chatEmptyText, ChatService.Room.History.Count == 0);
         ScrollChatToEnd();
     }
 
