@@ -1,0 +1,7 @@
+# wrangler가 만드는 파일
+node_modules/
+.wrangler/
+package-lock.json
+
+# 내 PC 시험용 값 (DEV_SKIP_AUTH 등). 저장소에 올리지 않는다
+.dev.vars
