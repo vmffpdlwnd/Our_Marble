@@ -96,7 +96,7 @@ public class LobbyManager : MonoBehaviour
     private bool IsUsable => connection == ConnectionState.Connected || connection == ConnectionState.Offline;
     private bool CanRequest => !Busy && IsUsable;
 
-    /// <summary>로비 전체 채팅 연결 (v1.4.0). Awake에서 이 오브젝트에 붙인다. 로비 채팅 화면이 상태를 본다</summary>
+    /// <summary>로비 전체 채팅 연결 (v1.4.0). 씬이 바뀌어도 남는 LobbyChatClient. 로비 채팅 화면과 연결 표시(인원)가 본다</summary>
     public LobbyChatClient LobbyChat { get; private set; }
 
     private readonly List<RoomSummary> rooms = new List<RoomSummary>();
@@ -235,9 +235,8 @@ public class LobbyManager : MonoBehaviour
         if (uiRoot == null) Reset();
         if (uiRoot == null) { Debug.LogError("[Lobby] 'UI' 루트를 찾을 수 없습니다.", this); enabled = false; return; }
 
-        // 로비 전체 채팅. 이 오브젝트와 같이 켜지고 꺼져서, 로비 씬에 있는 동안만 연결한다
-        LobbyChat = GetComponent<LobbyChatClient>();
-        if (LobbyChat == null) LobbyChat = gameObject.AddComponent<LobbyChatClient>();
+        // 로비 전체 채팅. 로그인을 마친 뒤 온라인인 동안 연결을 유지한다
+        LobbyChat = LobbyChatClient.Instance; // 씬이 바뀌어도 남는다 (대기실과 인게임에서도 온라인 인원을 세려고 연결을 유지한다)
 
         // 게임을 마치고 같은 방으로 돌아온 경우만 방을 유지한다
         if (!SceneFlow.IsReturningToRoom)
@@ -322,6 +321,7 @@ public class LobbyManager : MonoBehaviour
     {
         if (Net == null) { Debug.LogError("[Lobby] LobbyNetwork.Instance가 없습니다.", this); return; }
         Loc.Changed += OnLanguageChanged;
+        if (LobbyChat != null) LobbyChat.CountChanged += UpdateConnectionText; // 로비 인원과 온라인 인원
         Net.OnRoomEntered += HandleRoomEntered;
         Net.OnRoomLeft += HandleRoomLeft;
         Net.OnRoomList += HandleRoomList;
@@ -338,6 +338,7 @@ public class LobbyManager : MonoBehaviour
     private void OnDisable()
     {
         Loc.Changed -= OnLanguageChanged;
+        if (LobbyChat != null) LobbyChat.CountChanged -= UpdateConnectionText;
         if (Net == null) return;
         Net.OnRoomEntered -= HandleRoomEntered;
         Net.OnRoomLeft -= HandleRoomLeft;
@@ -837,12 +838,18 @@ public class LobbyManager : MonoBehaviour
         }
     }
     
-    // 연결 상태 글자. 상태가 바뀔 때와 언어가 바뀔 때 다시 그린다
+    // 연결 상태 글자. 상태가 바뀔 때, 언어가 바뀔 때, 로비 인원과 온라인 인원이 바뀔 때 다시 그린다
     private void UpdateConnectionText()
     {
-        connectionText.text = Loc.T(connection == ConnectionState.Connected ? "서버 연결됨"
+        string text = Loc.T(connection == ConnectionState.Connected ? "서버 연결됨"
             : connection == ConnectionState.Reconnecting ? (everConnected ? "재연결 중..." : "연결 중...")
             : connection == ConnectionState.Offline ? OfflineText() : "연결 끊김");
+
+        // 로비 채팅 서버가 알려 준 인원 (v1.4.0). 연결돼 있고 인원을 받았을 때만 붙인다
+        if (connection == ConnectionState.Connected && LobbyChat != null && LobbyChat.LobbyCount >= 0 && LobbyChat.OnlineCount >= 0)
+            text += "  ·  " + Loc.T("로비 {0} / 온라인 {1}", LobbyChat.LobbyCount, LobbyChat.OnlineCount);
+
+        connectionText.text = text;
     }
 
     // 오프라인 표시에 사유를 붙인다. 점검과 구버전, 온라인 차단은 연결 실패와 다르게 보인다 (v1.3.1, v1.3.3)

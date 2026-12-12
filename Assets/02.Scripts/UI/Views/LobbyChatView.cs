@@ -46,6 +46,7 @@ public class LobbyChatView : MonoBehaviour
 
     private bool bound;
     private bool open;
+    private System.DateTime litAfter;   // 이 시각 뒤에 온 글만 새 글 점을 켠다 (다시 받은 지난 메시지로는 켜지 않게)
 
     public void Init(LobbyChatClient client, ToastView toast)
     {
@@ -56,6 +57,7 @@ public class LobbyChatView : MonoBehaviour
 
         if (dot != null) dot.SetActive(false);
         SetOpen(false);
+        litAfter = System.DateTime.Now.AddSeconds(-1);
 
         ChatService.Lobby.MessageReceived += OnMessage;
         client.StateChanged += Refresh;
@@ -106,6 +108,7 @@ public class LobbyChatView : MonoBehaviour
         if (chatButton != null) chatButton.onClick.AddListener(() => SetOpen(!open));
         if (closeButton != null) closeButton.onClick.AddListener(() => SetOpen(false));
         StyleChatButton();
+        StyleDot();
         bound = true;
     }
 
@@ -254,6 +257,29 @@ public class LobbyChatView : MonoBehaviour
             chatButton.gameObject.AddComponent<ButtonPressEffect>();
     }
 
+    /// <summary>
+    /// 새 글 점을 채팅 버튼 오른쪽 위의 작은 빨간 동그라미로 맞춘다.
+    /// 씬에서는 기본 Image(흰 네모)로 만들어 두어도 된다. 그림은 코드로 그린 동그라미(CircleSprite)를 쓴다.
+    /// </summary>
+    private void StyleDot()
+    {
+        if (dot == null) return;
+        var rect = (RectTransform)dot.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);   // 버튼 오른쪽 위
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(-8f, -8f);
+        rect.sizeDelta = new Vector2(18f, 18f);
+        rect.localScale = Vector3.one;
+
+        var image = dot.GetComponent<Image>();
+        if (image == null) image = dot.AddComponent<Image>();
+        image.sprite = CircleSprite.Get();
+        image.type = Image.Type.Simple;
+        image.preserveAspect = true;
+        image.color = UIPalette.Red;
+        image.raycastTarget = false; // 점이 버튼 클릭을 가로채지 않게
+    }
+
     // ───────────── 상태 ─────────────
 
     private LobbyChatClient.State lastState = LobbyChatClient.State.Off;
@@ -316,7 +342,7 @@ public class LobbyChatView : MonoBehaviour
     private void OnMessage(ChatMessage message)
     {
         AddLine(message);
-        if (!open && !message.IsLocal && dot != null) dot.SetActive(true);
+        if (!open && !message.IsLocal && message.Time >= litAfter && dot != null) dot.SetActive(true);
     }
 
     private void RebuildLog()
