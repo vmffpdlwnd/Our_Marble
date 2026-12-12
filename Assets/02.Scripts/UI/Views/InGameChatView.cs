@@ -15,6 +15,7 @@ using UnityEngine.UI;
 ///       InputRow/Input (TMP_InputField), InputRow/SendButton
 ///       CloseButton (Button, 없어도 된다)
 /// 창을 열어도 입력 칸에 바로 커서를 두지 않는다. (게임 화면의 다른 입력을 막지 않게)
+/// 창의 위치와 크기는 씬에서 맞추지 않아도 된다. 열 때마다 채팅 버튼 바로 위에(위가 좁으면 아래에) 안의 내용 크기로 놓고, 바탕이 없으면 흰 바탕을 깐다. (LayoutPanel)
 /// </summary>
 public class InGameChatView : MonoBehaviour
 {
@@ -42,7 +43,63 @@ public class InGameChatView : MonoBehaviour
     {
         Bind();
         if (!bound) return;
+        if (dot != null) dot.SetActive(false);
         SetOpen(false);
+    }
+
+    // ───────────── 창 자리 ─────────────
+
+    private const float PanelGap = 8f;   // 버튼과 창 사이
+
+    /// <summary>
+    /// 창을 채팅 버튼 위에 안의 내용 크기로 놓는다. 대기방 창을 복사해 오면 위치와 크기가 대기방 기준이라 화면 밖에 놓이거나 내용이 삐져나오기 때문이다.
+    /// 안의 내용(Scroll, InputRow)은 왼쪽 위 기준으로 놓여 있으므로, 그 오른쪽 끝과 아래 끝이 창 크기다.
+    /// </summary>
+    private void LayoutPanel()
+    {
+        var area = (RectTransform)transform;
+        var panelRect = (RectTransform)panel.transform;
+
+        // 안의 내용이 차지하는 크기
+        Vector2 size = Vector2.zero;
+        foreach (RectTransform child in panelRect)
+        {
+            if (!child.gameObject.activeSelf || child.name == "CloseButton") continue;
+            size.x = Mathf.Max(size.x, child.anchoredPosition.x + child.rect.width);
+            size.y = Mathf.Max(size.y, -child.anchoredPosition.y + child.rect.height);
+        }
+        if (size.x <= 0f || size.y <= 0f) size = new Vector2(600f, 500f);
+
+        panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0f, 0f);
+        panelRect.sizeDelta = size;
+
+        // 버튼의 왼쪽 위에 창의 왼쪽 아래를 붙인다 (InGameChat 안의 좌표)
+        Rect areaRect = area.rect;
+        Vector2 at = new Vector2(areaRect.center.x, areaRect.center.y);
+        if (chatButton != null)
+        {
+            var buttonRect = (RectTransform)chatButton.transform;
+            Vector3[] corners = new Vector3[4];
+            buttonRect.GetWorldCorners(corners); // 0 왼쪽 아래, 1 왼쪽 위, 2 오른쪽 위
+            Vector2 bottomLeft = area.InverseTransformPoint(corners[0]);
+            Vector2 topLeft = area.InverseTransformPoint(corners[1]);
+            at = topLeft + new Vector2(0f, PanelGap);
+            // 위에 자리가 없으면 버튼 아래에 놓는다
+            if (at.y + size.y > areaRect.yMax) at = new Vector2(bottomLeft.x, bottomLeft.y - PanelGap - size.y);
+        }
+
+        // 화면 밖으로 나가지 않게 한다
+        at.x = Mathf.Clamp(at.x, areaRect.xMin, Mathf.Max(areaRect.xMin, areaRect.xMax - size.x));
+        at.y = Mathf.Clamp(at.y, areaRect.yMin, Mathf.Max(areaRect.yMin, areaRect.yMax - size.y));
+        panelRect.anchoredPosition = at; // 기준점이 가운데라 InGameChat 안의 좌표를 그대로 쓴다
+
+        // 대기방에서는 뒤의 창이 흰 바탕을 깔아 줬다. 바탕이 없으면 깔아서 게임판 위에서도 글이 읽히고, 뒤의 게임판이 눌리지 않게 한다
+        if (panel.GetComponent<Graphic>() == null)
+        {
+            var background = panel.AddComponent<Image>();
+            background.color = Color.white;
+        }
     }
 
     private void OnEnable()
@@ -98,6 +155,7 @@ public class InGameChatView : MonoBehaviour
     {
         if (!bound) return;
         open = value;
+        if (value) LayoutPanel(); // 열 때마다 버튼 위에 놓는다 (화면 크기가 바뀌었어도 맞게)
         panel.SetActive(value);
         if (value)
         {
