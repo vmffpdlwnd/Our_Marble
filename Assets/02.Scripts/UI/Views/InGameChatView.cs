@@ -49,7 +49,9 @@ public class InGameChatView : MonoBehaviour
 
     // ───────────── 창 자리 ─────────────
 
-    private const float PanelGap = 8f;   // 버튼과 창 사이
+    private const float PanelGap = 8f;       // 버튼과 창 사이
+    private const float PanelPadding = 16f;  // 창 테두리와 안의 내용 사이
+    private bool padded;                     // 안의 내용을 안쪽으로 한 번 옮겼는지
 
     /// <summary>
     /// 창을 채팅 버튼 위에 안의 내용 크기로 놓는다. 대기방 창을 복사해 오면 위치와 크기가 대기방 기준이라 화면 밖에 놓이거나 내용이 삐져나오기 때문이다.
@@ -68,7 +70,20 @@ public class InGameChatView : MonoBehaviour
             size.x = Mathf.Max(size.x, child.anchoredPosition.x + child.rect.width);
             size.y = Mathf.Max(size.y, -child.anchoredPosition.y + child.rect.height);
         }
+        if (padded) size -= new Vector2(PanelPadding, PanelPadding); // 이미 안쪽으로 옮겨 둔 만큼은 빼고 잰다
         if (size.x <= 0f || size.y <= 0f) size = new Vector2(600f, 500f);
+
+        // 안의 내용을 테두리에서 조금 떼어 놓는다 (처음 한 번만)
+        if (!padded)
+        {
+            foreach (RectTransform child in panelRect)
+            {
+                if (child.name == "CloseButton") continue;
+                child.anchoredPosition += new Vector2(PanelPadding, -PanelPadding);
+            }
+            padded = true;
+        }
+        size += new Vector2(PanelPadding * 2f, PanelPadding * 2f);
 
         // 대기방 창은 열고 닫을 때 크기를 0에서 키우는 연출을 써서, 복사해 오면 크기(Scale)가 0으로 남아 있을 수 있다. 0이면 켜져도 안 보인다
         panelRect.localScale = Vector3.one;
@@ -97,10 +112,23 @@ public class InGameChatView : MonoBehaviour
         panelRect.anchoredPosition = at; // 기준점이 가운데라 InGameChat 안의 좌표를 그대로 쓴다
 
         // 대기방에서는 뒤의 창이 흰 바탕을 깔아 줬다. 바탕이 없으면 깔아서 게임판 위에서도 글이 읽히고, 뒤의 게임판이 눌리지 않게 한다
-        if (panel.GetComponent<Graphic>() == null)
+        var background = panel.GetComponent<Image>();
+        if (background == null)
         {
-            var background = panel.AddComponent<Image>();
+            background = panel.AddComponent<Image>();
             background.color = Color.white;
+        }
+        // 그림 없는 바탕은 네모로 그려지므로, 창 안의 둥근 그림(목록 바탕)을 빌려 모서리를 둥글게 한다
+        if (background.sprite == null && scroll != null)
+        {
+            var rounded = scroll.GetComponent<Image>();
+            if (rounded != null && rounded.sprite != null)
+            {
+                background.sprite = rounded.sprite;
+                background.type = Image.Type.Sliced;
+                background.pixelsPerUnitMultiplier = rounded.pixelsPerUnitMultiplier;
+                background.color = Color.white;
+            }
         }
     }
 
@@ -143,7 +171,47 @@ public class InGameChatView : MonoBehaviour
         if (sendButton != null) sendButton.onClick.AddListener(Submit);
         if (chatButton != null) chatButton.onClick.AddListener(() => SetOpen(!open));
         if (closeButton != null) closeButton.onClick.AddListener(() => SetOpen(false));
+        StyleChatButton();
         bound = true;
+    }
+
+    /// <summary>
+    /// 채팅 버튼을 창의 보내기 버튼과 같은 모양으로 맞춘다. 씬에서 기본 버튼을 만들어도 게임 UI와 어울리게 하려고.
+    /// (바탕 그림과 색, 누를 때 색, 글꼴과 글자 색, 크기, 누르면 살짝 줄어드는 효과)
+    /// </summary>
+    private void StyleChatButton()
+    {
+        if (chatButton == null || sendButton == null) return;
+
+        var from = sendButton.GetComponent<Image>();
+        var to = chatButton.GetComponent<Image>();
+        if (from != null && to != null)
+        {
+            to.sprite = from.sprite;
+            to.type = from.type;
+            to.color = from.color;
+            to.pixelsPerUnitMultiplier = from.pixelsPerUnitMultiplier;
+        }
+        chatButton.transition = sendButton.transition;
+        chatButton.colors = sendButton.colors;
+
+        var fromLabel = sendButton.GetComponentInChildren<TMP_Text>(true);
+        var toLabel = chatButton.GetComponentInChildren<TMP_Text>(true);
+        if (fromLabel != null && toLabel != null)
+        {
+            toLabel.font = fromLabel.font;
+            toLabel.fontSharedMaterial = fromLabel.fontSharedMaterial;
+            toLabel.fontSize = fromLabel.fontSize;
+            toLabel.fontStyle = fromLabel.fontStyle;
+            toLabel.color = fromLabel.color;
+            toLabel.alignment = TextAlignmentOptions.Center;
+        }
+
+        var buttonRect = (RectTransform)chatButton.transform;
+        buttonRect.sizeDelta = ((RectTransform)sendButton.transform).sizeDelta;
+
+        if (sendButton.GetComponent<ButtonPressEffect>() != null && chatButton.GetComponent<ButtonPressEffect>() == null)
+            chatButton.gameObject.AddComponent<ButtonPressEffect>();
     }
 
     private T Find<T>(string path) where T : Component
@@ -179,6 +247,7 @@ public class InGameChatView : MonoBehaviour
         input.text = string.Empty;
         input.ActivateInputField(); // 엔터로 보낸 뒤에도 계속 입력할 수 있게 한다
         if (string.IsNullOrWhiteSpace(text)) return;
+        Debug.Log($"[InGameChat] 보내기: {text}");
 
         // 보낸 사람 이름과 색은 방 서버가 돌려보낸 글에서 정해진다(RoomChatBridge). 여기 값은 쓰이지 않는다
         ChatService.Room.Send(LocalPlayer.Nickname ?? "", 0, text);
