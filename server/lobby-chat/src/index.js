@@ -2,15 +2,19 @@
 //
 // Photon Fusion 로비는 방 밖의 사람끼리 메시지를 보낼 수 없어서, 로비 채팅만 이 서버를 둔다.
 // Cloudflare Worker가 WebSocket 연결을 받아 Durable Object 채팅방 하나(LobbyChatRoom)에 넘기고,
-// 채팅방은 받은 메시지를 접속한 사람 모두에게 뿌리기만 한다. 이 서버가 꺼져도 게임은 그대로 된다.
+// 채팅방은 받은 메시지를 지금 로비에 있는 사람 모두에게 뿌리기만 한다. 이 서버가 꺼져도 게임은 그대로 된다.
+// 채팅은 저장하지 않는다. 지난 대화는 각자의 게임 메모리에만 있고, 로그인하면 비워진다.
+// 연결은 로그인한 뒤 온라인인 동안(대기실, 인게임 포함) 유지하고, 클라이언트가 지금 로비에 있는지(lobby)를 알려 준다.
+// 대기실과 인게임에 있는 사람에게는 채팅을 보내지 않고, 로비 인원과 온라인 인원(count)만 보낸다.
 //
 // 주고받는 글 (JSON 한 줄, t가 종류)
 //   클라이언트 → 서버
-//     { "t": "auth", "ticket": "<PlayFab 세션 티켓>" }   연결하자마자 한 번. 10초 안에 안 보내면 끊는다
-//     { "t": "chat", "text": "안녕하세요" }
+//     { "t": "auth", "ticket": "<PlayFab 세션 티켓>", "lobby": true }   연결하자마자 한 번. 10초 안에 안 보내면 끊는다. lobby는 지금 로비에 있는지
+//     { "t": "where", "lobby": false }                  로비에 들어오거나 나갈 때 (대기실, 인게임으로 가면 false)
+//     { "t": "chat", "text": "안녕하세요" }              로비에 있을 때만 받는다
 //   서버 → 클라이언트
 //     { "t": "ready", "pid": "...", "name": "철수" }      계정 확인 끝
-//     { "t": "history", "items": [ chat, ... ] }         지난 메시지 (오래된 것부터)
+//     { "t": "count", "lobby": 3, "online": 12 }        로비 인원과 온라인 인원. 사람이 들어오고 나가거나 자리를 옮길 때마다
 //     { "t": "chat", "pid": "...", "name": "철수", "text": "...", "time": 1765262400000, "mine": true }
 //     { "t": "error", "code": "rate" | "muted" | "auth", "wait": 3000 }
 //   끊는 코드: 4001 다른 곳에서 같은 계정으로 접속, 4003 계정 확인 실패, 4004 온라인 차단, 4008 계정 확인 시간 초과
@@ -20,7 +24,6 @@ import { maskBadWords } from "./filter.js";
 
 const MAX_LENGTH = 60;            // 한 번에 보낼 수 있는 글자 수. 클라이언트 ChatService.MaxLength와 같게 둔다
 const MAX_FRAME = 2048;           // 받는 글 한 줄의 최대 길이. 이보다 길면 읽지 않고 버린다
-const HISTORY_SIZE = 30;          // 새로 들어온 사람에게 보여 줄 지난 메시지 수
 const AUTH_TIMEOUT_MS = 10_000;   // 연결 뒤 계정 확인을 기다리는 시간
 
 // 도배 제한: 1초에 한 번까지, 10초에 5번을 넘기면 30초 동안 막는다
@@ -54,10 +57,9 @@ export default {
 export class LobbyChatRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.history = [];
-    // 지난 메시지는 저장소에 둔다. 잠들었다 깨도 새로 들어온 사람에게 보여 줄 수 있게
+    // 예전 서버(지난 메시지 30개를 저장하던 때)가 남긴 기록을 지운다. 이제 채팅은 저장하지 않는다
     ctx.blockConcurrencyWhile(async () => {
-      this.history = (await ctx.storage.get("history")) ?? [];
+      await ctx.storage.delete("history");
     });
   }
 
@@ -81,7 +83,8 @@ export class LobbyChatRoom extends DurableObject {
     if (msg == null || typeof msg !== "object") return;
 
     const state = ws.deserializeAttachment() ?? {};
-    if (msg.t === "auth") return this.handleAuth(ws, state, msg.ticket);
+    if (msg.t === "auth") return this.handleAuth(ws, state, msg.ticket, msg.lobby === true);
+    if (msg.t === "where") return this.handleWhere(ws, state, msg.lobby === true);
     if (msg.t === "chat") return this.handleChat(ws, state, msg.text);
   }
 
@@ -91,9 +94,13 @@ export class LobbyChatRoom extends DurableObject {
       if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
       else ws.close();
     } catch { /* 이미 닫혔으면 할 일이 없다 */ }
+    if ((ws.deserializeAttachment() ?? {}).pid) this.broadcastCount(ws);
   }
 
-  async webSocketError() { /* 끊긴 소켓은 getWebSockets에서 빠지므로 따로 정리할 것이 없다 */ }
+  async webSocketError(ws) {
+    // 끊긴 소켓은 getWebSockets에서 빠진다. 계정 확인까지 한 사람이었으면 인원이 줄었으니 알린다
+    if ((ws.deserializeAttachment() ?? {}).pid) this.broadcastCount(ws);
+  }
 
   /** 계정 확인을 보내지 않은 채 시간이 지난 소켓을 끊는다. 아직 기다리는 소켓이 있으면 알람을 다시 건다. */
   async alarm() {
@@ -112,7 +119,7 @@ export class LobbyChatRoom extends DurableObject {
 
   // ───────────── 계정 확인 ─────────────
 
-  async handleAuth(ws, state, ticket) {
+  async handleAuth(ws, state, ticket, inLobby) {
     if (state.pid) return; // 이미 확인했다
     if (typeof ticket !== "string" || ticket.length === 0 || ticket.length > 1024) {
       return closeSafely(ws, 4003, "auth failed");
@@ -128,9 +135,31 @@ export class LobbyChatRoom extends DurableObject {
       if ((other.deserializeAttachment() ?? {}).pid === account.pid) closeSafely(other, 4001, "replaced");
     }
 
-    ws.serializeAttachment({ ...state, pid: account.pid, name: account.name, sends: [], mutedUntil: 0 });
+    ws.serializeAttachment({ ...state, pid: account.pid, name: account.name, lobby: inLobby, sends: [], mutedUntil: 0 });
     sendSafely(ws, { t: "ready", pid: account.pid, name: account.name });
-    sendSafely(ws, { t: "history", items: this.history.map(item => ({ ...item, mine: item.pid === account.pid })) });
+    this.broadcastCount();
+  }
+
+  /** 로비에 들어오거나 나갔다. 로비에 없는 동안은 채팅을 받지도 보내지도 않는다. */
+  handleWhere(ws, state, inLobby) {
+    if (!state.pid || state.lobby === inLobby) return;
+    ws.serializeAttachment({ ...state, lobby: inLobby });
+    this.broadcastCount();
+  }
+
+  // ───────────── 인원 ─────────────
+
+  /**
+   * 로비 인원과 온라인 인원을 계정 확인이 끝난 모두에게 보낸다.
+   * leaving: 지금 끊기는 중이라 세지 않을 소켓 (webSocketClose에서는 아직 목록에 남아 있을 수 있다)
+   */
+  broadcastCount(leaving = null) {
+    const people = this.ctx.getWebSockets()
+      .filter(ws => ws !== leaving && ws.readyState === WebSocket.OPEN)
+      .map(ws => ({ ws, state: ws.deserializeAttachment() ?? {} }))
+      .filter(p => p.state.pid);
+    const message = { t: "count", lobby: people.filter(p => p.state.lobby).length, online: people.length };
+    for (const p of people) sendSafely(p.ws, message);
   }
 
   /**
@@ -159,6 +188,7 @@ export class LobbyChatRoom extends DurableObject {
 
   async handleChat(ws, state, text) {
     if (!state.pid) return sendSafely(ws, { t: "error", code: "auth" });
+    if (!state.lobby) return; // 대기실이나 인게임에서는 로비 채팅을 받지 않는다
 
     text = cleanText(text);
     if (text.length === 0) return;
@@ -180,16 +210,12 @@ export class LobbyChatRoom extends DurableObject {
     }
     ws.serializeAttachment({ ...state, sends });
 
+    // 저장하지 않고, 계정 확인이 끝나 지금 로비에 있는 사람에게만 뿌린다. 내가 보낸 글인지(mine)는 받는 사람마다 다르다
     const item = { pid: state.pid, name: state.name, text: maskBadWords(text), time: now };
-    this.history.push(item);
-    if (this.history.length > HISTORY_SIZE) this.history.splice(0, this.history.length - HISTORY_SIZE);
-    await this.ctx.storage.put("history", this.history);
-
-    // 계정 확인이 끝난 사람에게만 뿌린다. 내가 보낸 글인지(mine)는 받는 사람마다 다르다
     for (const other of this.ctx.getWebSockets()) {
-      const otherPid = (other.deserializeAttachment() ?? {}).pid;
-      if (!otherPid) continue;
-      sendSafely(other, { t: "chat", ...item, mine: otherPid === item.pid });
+      const otherState = other.deserializeAttachment() ?? {};
+      if (!otherState.pid || !otherState.lobby) continue;
+      sendSafely(other, { t: "chat", ...item, mine: otherState.pid === item.pid });
     }
   }
 }
