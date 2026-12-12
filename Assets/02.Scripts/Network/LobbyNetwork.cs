@@ -67,33 +67,50 @@ public class LobbyNetwork : Singleton<LobbyNetwork>
         Debug.Log($"[LobbyNetwork] 메시지 큐 적재: {parsedType} (현재 큐 대기 수: {messageQueue.Count})");
     }
     
+    // 게임씬에서 꺼낼 메시지(로비 에러, 채팅) 중 가장 앞의 것 하나를 큐에서 빼낸다. 나머지 메시지의 순서는 그대로 둔다. (messageQueue를 잠근 채로 부른다)
+    private bool TryTakeForGameScene(out LobbyServerMessage taken)
+    {
+        taken = default;
+        bool found = false;
+        int count = messageQueue.Count;
+        for (int i = 0; i < count; i++)
+        {
+            LobbyServerMessage message = messageQueue.Dequeue();
+            bool usable = message.Type == LobbyMessageType.LOBBY_ERROR || message.Type == LobbyMessageType.CHAT_BROADCAST;
+            if (!found && usable)
+            {
+                taken = message;
+                found = true;
+                continue; // 꺼낸 것은 다시 넣지 않는다
+            }
+            messageQueue.Enqueue(message); // 한 바퀴 돌려 원래 순서대로 다시 넣는다
+        }
+        return found;
+    }
+
     public void TryDequeueMessage()
     {
         LobbyServerMessage serverMessage;
         
         // 현재 씬이 로비이면 다 바로바로 꺼내면 된다.
-        // 근데 현재 씬이 로비씬이 아니면? 에러만 꺼내야한다.
+        // 근데 현재 씬이 로비씬이 아니면? 에러와 채팅만 꺼내야한다.
         lock (messageQueue)
         {
-            if (messageQueue.Count > 0)
-            {
-                serverMessage = messageQueue.Peek();
+            if (messageQueue.Count == 0) return;
 
-                if (!isLobbySceneActive) // 로비씬이 아닌 경우 (게임씬인 경우) 
-                {
-                    if (serverMessage.Type != LobbyMessageType.LOBBY_ERROR) // 로비에러를 제외한 로비 메시지는 꺼내지 않는다. ROOM_UPDATED가 유실되지 않게 하기 위함.
-                        return;
-                }
-                
-                Debug.Log($"[LobbyNetwork] 메시지 디큐. type : {serverMessage.Type}");
-                messageQueue.Dequeue(); 
+            if (isLobbySceneActive)
+            {
+                serverMessage = messageQueue.Dequeue();
             }
             else
             {
-                return;
+                // 게임씬에서는 로비 에러와 채팅만 꺼낸다. 나머지(ROOM_UPDATED 등)는 로비로 돌아갔을 때 쓰도록 순서대로 남겨 둔다.
+                // 채팅(v1.4.0 인게임 채팅)은 게임 중에도 바로 보여야 한다. 앞에 남겨 둔 메시지가 있어도 그 뒤의 채팅을 꺼낼 수 있게 큐 전체에서 찾는다.
+                if (!TryTakeForGameScene(out serverMessage)) return;
             }
+            Debug.Log($"[LobbyNetwork] 메시지 디큐. type : {serverMessage.Type}");
         }
-        
+
         LobbyMessageType type = serverMessage.Type;
         string json = serverMessage.Json;
 
