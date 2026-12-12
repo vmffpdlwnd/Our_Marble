@@ -253,6 +253,7 @@ public class LobbyManager : MonoBehaviour
         
         Bind();
         WireEvents();
+        BindLobbyChat();
         RefreshProfile();
         ShowProfile(false);
         
@@ -302,6 +303,16 @@ public class LobbyManager : MonoBehaviour
         SyncAll();
     }
     
+    // 로비 전체 채팅 창 (v1.4.0). Canvas_Lobby/LobbyChatPanel이 없으면 창 없이 연결만 한다
+    private void BindLobbyChat()
+    {
+        var panel = uiRoot.Find("Canvas_Lobby/LobbyChatPanel");
+        if (panel == null) { Debug.LogWarning("[Lobby] Canvas_Lobby/LobbyChatPanel이 없어 로비 채팅 창을 띄우지 않습니다.", this); return; }
+        var view = panel.GetComponent<LobbyChatView>();
+        if (view == null) view = panel.gameObject.AddComponent<LobbyChatView>();
+        view.Init(LobbyChat, toast);
+    }
+
     private void OnEnable()
     {
         if (Net == null) { Debug.LogError("[Lobby] LobbyNetwork.Instance가 없습니다.", this); return; }
