@@ -70,6 +70,8 @@ public class InGameChatView : MonoBehaviour
         }
         if (size.x <= 0f || size.y <= 0f) size = new Vector2(600f, 500f);
 
+        // 대기방 창은 열고 닫을 때 크기를 0에서 키우는 연출을 써서, 복사해 오면 크기(Scale)가 0으로 남아 있을 수 있다. 0이면 켜져도 안 보인다
+        panelRect.localScale = Vector3.one;
         panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0f, 0f);
         panelRect.sizeDelta = size;
