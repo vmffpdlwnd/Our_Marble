@@ -40,13 +40,15 @@ Cloudflare 키나 토큰은 저장소에 두지 않습니다. `wrangler login`�
 
 ## 배포
 
-배포는 그 버전의 마지막 할 일("배포 전 서버 적용과 확인")에서 합니다. (기획서 "서버 쪽을 바꾸는 규칙")
+지금 배포된 주소는 `https://our-marble-lobby-chat.azzu305.workers.dev`이고(2026-12-12 첫 배포), 클라이언트는 `wss://our-marble-lobby-chat.azzu305.workers.dev/lobby`로 연결합니다(`LobbyChatClient.ServerUrl`). 이 주소를 브라우저로 열면 `Not found`가 나오는 것이 정상입니다(`/lobby` WebSocket만 받습니다).
+
+서버 코드(`src/`, `wrangler.jsonc`)를 바꾸면 그 버전의 마지막 할 일("배포 전 서버 적용과 확인")에서 다시 배포합니다. (기획서 "서버 쪽을 바꾸는 규칙") 이미 배포된 서버는 지금 나가 있는 게임에 영향이 없습니다(로비 채팅이 없는 빌드는 연결하지 않습니다).
 
 ```
 npx wrangler deploy
 ```
 
-처음 배포하면 `https://our-marble-lobby-chat.<계정 이름>.workers.dev` 주소가 나옵니다. 클라이언트는 이 주소의 `wss://.../lobby`로 연결합니다.
+배포가 바뀌어도 주소는 그대로입니다. Worker 이름(`wrangler.jsonc`의 `name`)이나 Cloudflare 계정을 바꾸면 주소가 바뀌므로 `LobbyChatClient.ServerUrl`도 같이 고칩니다.
 
 ## 무료 범위
 

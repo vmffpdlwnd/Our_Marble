@@ -18,10 +18,10 @@ using UnityEngine;
 public class LobbyChatClient : MonoBehaviour
 {
     /// <summary>
-    /// 로비 채팅 서버 주소. 서버를 처음 배포하면 나오는 workers.dev 주소의 wss://.../lobby를 넣는다. (v1.4.0 7번)
-    /// 비어 있으면 로비 채팅을 쓰지 않는다. 개발할 때는 실행 인자 -lobbyChatUrl ws://127.0.0.1:8787/lobby 로 바꿀 수 있다.
+    /// 로비 채팅 서버 주소. 배포한 workers.dev 주소의 앞을 wss://로 바꾸고 /lobby를 붙인 값이다. (2026-12-12 첫 배포)
+    /// 비우면 로비 채팅을 쓰지 않는다. 개발할 때는 실행 인자 -lobbyChatUrl ws://127.0.0.1:8787/lobby 로 내 PC 서버에 붙일 수 있다.
     /// </summary>
-    public const string ServerUrl = "";
+    public const string ServerUrl = "wss://our-marble-lobby-chat.azzu305.workers.dev/lobby";
 
     public enum State
     {
