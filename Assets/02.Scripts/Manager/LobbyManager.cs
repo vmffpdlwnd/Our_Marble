@@ -303,13 +303,18 @@ public class LobbyManager : MonoBehaviour
         SyncAll();
     }
     
-    // 로비 전체 채팅 창 (v1.4.0). Canvas_Lobby/LobbyChatPanel이 없으면 창 없이 연결만 한다
+    // 로비 전체 채팅 창 (v1.4.0). Canvas_Lobby/LobbyChat이 없으면 창 없이 연결만 한다
     private void BindLobbyChat()
     {
-        var panel = uiRoot.Find("Canvas_Lobby/LobbyChatPanel");
-        if (panel == null) { Debug.LogWarning("[Lobby] Canvas_Lobby/LobbyChatPanel이 없어 로비 채팅 창을 띄우지 않습니다.", this); return; }
-        var view = panel.GetComponent<LobbyChatView>();
-        if (view == null) view = panel.gameObject.AddComponent<LobbyChatView>();
+        var root = uiRoot.Find("Canvas_Lobby/LobbyChat");
+        if (root == null) { Debug.LogWarning("[Lobby] Canvas_Lobby/LobbyChat이 없어 로비 채팅 창을 띄우지 않습니다.", this); return; }
+
+        // 게임 씬의 InGameChat을 복사해 오면 인게임 채팅 컴포넌트가 딸려 올 수 있다. 그대로 두면 방 채팅을 같이 그리므로 뗀다
+        var copied = root.GetComponent<InGameChatView>();
+        if (copied != null) Destroy(copied);
+
+        var view = root.GetComponent<LobbyChatView>();
+        if (view == null) view = root.gameObject.AddComponent<LobbyChatView>();
         view.Init(LobbyChat, toast);
     }
 

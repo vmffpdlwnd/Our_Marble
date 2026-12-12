@@ -5,21 +5,26 @@ using UnityEngine.UI;
 /// <summary>
 /// 로비 전체 채팅 창 (v1.4.0 4번). ChatService.Lobby의 기록을 그리고, 보낸 글을 ChatService.Lobby로 넘긴다.
 /// 연결은 LobbyChatClient가 맡고, 이 창은 그 상태만 본다.
-/// - 로비 채팅을 쓰지 않는 때(혼자 하기, 점검, 서버 주소 없음, 다른 곳에서 접속, 차단)는 창을 숨긴다. (기획서: 로비 채팅 서버에 연결하지 못하면 숨김)
-/// - 연결하는 중에는 창은 보이되 입력을 막고, 안내 글을 보여 준다.
+/// 인게임 채팅 창(InGameChatView)과 같은 모양이다. 채팅 버튼으로 열고 닫고, 닫혀 있는 동안 남의 글이 오면 버튼에 점이 켜진다.
+/// - 로비 채팅을 쓰지 않는 때(혼자 하기, 점검, 서버 주소 없음, 다른 곳에서 접속, 차단)는 버튼까지 통째로 숨긴다. (기획서: 로비 채팅 서버에 연결하지 못하면 숨김)
+/// - 연결하는 중에는 창을 열 수 있지만 입력을 막고, 안내 글을 보여 준다.
 /// - 서버가 글을 받지 않으면(너무 빠름, 도배) 토스트로 알린다.
 ///
-/// 씬 구조는 대기방 채팅 창(Canvas_RoomSetup의 ChatPanel)과 같다. 그 ChatPanel을 Canvas_Lobby 아래에 복사해 이름을 LobbyChatPanel로 바꾸면 된다.
-///   LobbyChatPanel
-///     Scroll (ScrollRect) / Viewport / Content / LineTemplate (Bubble/Name, Bubble/Body. 꺼 둔다)
-///     Scroll/EmptyText
-///     InputRow/Input (TMP_InputField), InputRow/SendButton
+/// 씬 구조는 게임 씬의 InGameChat과 같다. 그걸 복사해 Canvas_Lobby 아래에 붙이고 이름을 LobbyChat으로 바꾼 뒤 InGameChatView 컴포넌트만 지우면 된다.
+///   LobbyChat
+///     ChatButton (Button) / Dot
+///     ChatPanel
+///       Scroll (ScrollRect) / Viewport / Content / LineTemplate (Bubble/Name, Bubble/Body. 꺼 둔다)
+///       Scroll/EmptyText
+///       InputRow/Input (TMP_InputField), InputRow/SendButton
+///       CloseButton (Button, 없어도 된다)
 /// LobbyManager가 Awake에서 이 컴포넌트를 붙이고 Init을 부른다.
+/// 창의 위치와 크기, 채팅 버튼 모양은 씬에서 맞추지 않아도 된다. 인게임 채팅 창과 같은 방법으로 코드가 맞춘다.
 /// 숨길 때 오브젝트를 끄지 않고 CanvasGroup으로 가린다. (꺼지면 상태가 바뀌어도 다시 켤 수 없다)
 /// </summary>
 public class LobbyChatView : MonoBehaviour
 {
-    private const float BubbleMaxWidth = 520f;    // 말풍선 글의 최대 너비. 창이 좁으면 창 너비의 80%
+    private const float BubbleMaxWidth = 420f;    // 말풍선 글의 최대 너비. 창이 좁으면 창 너비의 80%
     private const float BubblePaddingX = 40f;
     private static readonly Color OtherBg = new Color32(238, 241, 247, 255);
 
@@ -27,15 +32,20 @@ public class LobbyChatView : MonoBehaviour
     private ToastView toast;
 
     private CanvasGroup group;
+    private Button chatButton;
+    private GameObject dot;
+    private GameObject panel;
     private ScrollRect scroll;
     private RectTransform content;
     private RectTransform lineTemplate;
     private GameObject emptyText;
     private TMP_InputField input;
     private Button sendButton;
+    private Button closeButton;
     private TMP_Text placeholder;
 
     private bool bound;
+    private bool open;
 
     public void Init(LobbyChatClient client, ToastView toast)
     {
@@ -43,6 +53,9 @@ public class LobbyChatView : MonoBehaviour
         this.toast = toast;
         Bind();
         if (!bound) return;
+
+        if (dot != null) dot.SetActive(false);
+        SetOpen(false);
 
         ChatService.Lobby.MessageReceived += OnMessage;
         client.StateChanged += Refresh;
@@ -65,16 +78,20 @@ public class LobbyChatView : MonoBehaviour
     private void Bind()
     {
         group = UIFx.EnsureGroup(gameObject);
-        scroll = Find<ScrollRect>("Scroll");
-        content = Find<RectTransform>("Scroll/Viewport/Content");
-        lineTemplate = Find<RectTransform>("Scroll/Viewport/Content/LineTemplate");
-        emptyText = transform.Find("Scroll/EmptyText")?.gameObject;
-        input = Find<TMP_InputField>("InputRow/Input");
-        sendButton = Find<Button>("InputRow/SendButton");
+        chatButton = Find<Button>("ChatButton");
+        dot = transform.Find("ChatButton/Dot")?.gameObject;
+        panel = transform.Find("ChatPanel")?.gameObject;
+        scroll = Find<ScrollRect>("ChatPanel/Scroll");
+        content = Find<RectTransform>("ChatPanel/Scroll/Viewport/Content");
+        lineTemplate = Find<RectTransform>("ChatPanel/Scroll/Viewport/Content/LineTemplate");
+        emptyText = transform.Find("ChatPanel/Scroll/EmptyText")?.gameObject;
+        input = Find<TMP_InputField>("ChatPanel/InputRow/Input");
+        sendButton = Find<Button>("ChatPanel/InputRow/SendButton");
+        closeButton = Find<Button>("ChatPanel/CloseButton");
 
-        if (content == null || lineTemplate == null || input == null)
+        if (panel == null || content == null || lineTemplate == null || input == null)
         {
-            Debug.LogError("[LobbyChat] LobbyChatPanel의 구조가 대기방 채팅 창과 다릅니다. (Scroll/Viewport/Content/LineTemplate, InputRow/Input)", this);
+            Debug.LogError("[LobbyChat] LobbyChat의 구조가 인게임 채팅 창과 다릅니다. (ChatButton, ChatPanel/Scroll/Viewport/Content/LineTemplate, ChatPanel/InputRow/Input)", this);
             group.alpha = 0f;
             group.blocksRaycasts = false;
             return;
@@ -86,6 +103,9 @@ public class LobbyChatView : MonoBehaviour
         input.onSubmit.AddListener(_ => Submit());
         WebIMEInput.Attach(input, keepOpenOnSubmit: true); // 엔터로 보낸 뒤에도 계속 입력
         if (sendButton != null) sendButton.onClick.AddListener(Submit);
+        if (chatButton != null) chatButton.onClick.AddListener(() => SetOpen(!open));
+        if (closeButton != null) closeButton.onClick.AddListener(() => SetOpen(false));
+        StyleChatButton();
         bound = true;
     }
 
@@ -93,6 +113,145 @@ public class LobbyChatView : MonoBehaviour
     {
         var child = transform.Find(path);
         return child != null ? child.GetComponent<T>() : null;
+    }
+
+    // ───────────── 열고 닫기 ─────────────
+
+    /// <summary>채팅 창을 열거나 닫는다. 열면 새 글 점이 꺼지고 마지막 글로 내려간다.</summary>
+    public void SetOpen(bool value)
+    {
+        if (!bound) return;
+        open = value;
+        if (value) LayoutPanel(); // 열 때마다 버튼 위에 놓는다 (화면 크기가 바뀌었어도 맞게)
+        panel.SetActive(value);
+        if (value)
+        {
+            if (dot != null) dot.SetActive(false);
+            ScrollToEnd();
+        }
+        else if (input.isFocused)
+        {
+            input.DeactivateInputField();
+        }
+    }
+
+    // ───────────── 창 자리와 모양 (InGameChatView와 같다) ─────────────
+
+    private const float PanelGap = 8f;       // 버튼과 창 사이
+    private const float PanelPadding = 16f;  // 창 테두리와 안의 내용 사이
+    private bool padded;                     // 안의 내용을 안쪽으로 한 번 옮겼는지
+
+    /// <summary>
+    /// 창을 채팅 버튼 위에 안의 내용 크기로 놓는다. 대기방 창을 복사해 오면 위치와 크기가 대기방 기준이라 화면 밖에 놓이거나 내용이 삐져나오기 때문이다.
+    /// 안의 내용(Scroll, InputRow)은 왼쪽 위 기준으로 놓여 있으므로, 그 오른쪽 끝과 아래 끝이 창 크기다.
+    /// </summary>
+    private void LayoutPanel()
+    {
+        var area = (RectTransform)transform;
+        var panelRect = (RectTransform)panel.transform;
+
+        // 안의 내용이 차지하는 크기
+        Vector2 size = Vector2.zero;
+        foreach (RectTransform child in panelRect)
+        {
+            if (!child.gameObject.activeSelf || child.name == "CloseButton") continue;
+            size.x = Mathf.Max(size.x, child.anchoredPosition.x + child.rect.width);
+            size.y = Mathf.Max(size.y, -child.anchoredPosition.y + child.rect.height);
+        }
+        if (padded) size -= new Vector2(PanelPadding, PanelPadding); // 이미 안쪽으로 옮겨 둔 만큼은 빼고 잰다
+        if (size.x <= 0f || size.y <= 0f) size = new Vector2(600f, 500f);
+
+        // 안의 내용을 테두리에서 조금 떼어 놓는다 (처음 한 번만)
+        if (!padded)
+        {
+            foreach (RectTransform child in panelRect)
+            {
+                if (child.name == "CloseButton") continue;
+                child.anchoredPosition += new Vector2(PanelPadding, -PanelPadding);
+            }
+            padded = true;
+        }
+        size += new Vector2(PanelPadding * 2f, PanelPadding * 2f);
+
+        // 대기방 창은 열고 닫을 때 크기를 0에서 키우는 연출을 써서, 복사해 오면 크기(Scale)가 0으로 남아 있을 수 있다. 0이면 켜져도 안 보인다
+        panelRect.localScale = Vector3.one;
+        panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0f, 0f);
+        panelRect.sizeDelta = size;
+
+        // 버튼의 왼쪽 위에 창의 왼쪽 아래를 붙인다 (LobbyChat 안의 좌표)
+        Rect areaRect = area.rect;
+        Vector2 at = new Vector2(areaRect.center.x, areaRect.center.y);
+        if (chatButton != null)
+        {
+            var buttonRect = (RectTransform)chatButton.transform;
+            Vector3[] corners = new Vector3[4];
+            buttonRect.GetWorldCorners(corners); // 0 왼쪽 아래, 1 왼쪽 위
+            Vector2 bottomLeft = area.InverseTransformPoint(corners[0]);
+            Vector2 topLeft = area.InverseTransformPoint(corners[1]);
+            at = topLeft + new Vector2(0f, PanelGap);
+            // 위에 자리가 없으면 버튼 아래에 놓는다
+            if (at.y + size.y > areaRect.yMax) at = new Vector2(bottomLeft.x, bottomLeft.y - PanelGap - size.y);
+        }
+
+        // 화면 밖으로 나가지 않게 한다
+        at.x = Mathf.Clamp(at.x, areaRect.xMin, Mathf.Max(areaRect.xMin, areaRect.xMax - size.x));
+        at.y = Mathf.Clamp(at.y, areaRect.yMin, Mathf.Max(areaRect.yMin, areaRect.yMax - size.y));
+        panelRect.anchoredPosition = at; // 기준점이 가운데라 LobbyChat 안의 좌표를 그대로 쓴다
+
+        // 바탕이 없으면 흰 바탕을 깔고, 그림 없는 바탕은 네모로 그려지므로 창 안의 둥근 그림(목록 바탕)을 빌려 모서리를 둥글게 한다
+        var background = panel.GetComponent<Image>();
+        if (background == null)
+        {
+            background = panel.AddComponent<Image>();
+            background.color = Color.white;
+        }
+        if (background.sprite == null && scroll != null)
+        {
+            var rounded = scroll.GetComponent<Image>();
+            if (rounded != null && rounded.sprite != null)
+            {
+                background.sprite = rounded.sprite;
+                background.type = Image.Type.Sliced;
+                background.pixelsPerUnitMultiplier = rounded.pixelsPerUnitMultiplier;
+                background.color = Color.white;
+            }
+        }
+    }
+
+    /// <summary>채팅 버튼을 창의 보내기 버튼과 같은 모양으로 맞춘다. (바탕 그림과 색, 누를 때 색, 글꼴과 글자 색, 크기, 누름 효과)</summary>
+    private void StyleChatButton()
+    {
+        if (chatButton == null || sendButton == null) return;
+
+        var from = sendButton.GetComponent<Image>();
+        var to = chatButton.GetComponent<Image>();
+        if (from != null && to != null)
+        {
+            to.sprite = from.sprite;
+            to.type = from.type;
+            to.color = from.color;
+            to.pixelsPerUnitMultiplier = from.pixelsPerUnitMultiplier;
+        }
+        chatButton.transition = sendButton.transition;
+        chatButton.colors = sendButton.colors;
+
+        var fromLabel = sendButton.GetComponentInChildren<TMP_Text>(true);
+        var toLabel = chatButton.GetComponentInChildren<TMP_Text>(true);
+        if (fromLabel != null && toLabel != null)
+        {
+            toLabel.font = fromLabel.font;
+            toLabel.fontSharedMaterial = fromLabel.fontSharedMaterial;
+            toLabel.fontSize = fromLabel.fontSize;
+            toLabel.fontStyle = fromLabel.fontStyle;
+            toLabel.color = fromLabel.color;
+            toLabel.alignment = TextAlignmentOptions.Center;
+        }
+
+        ((RectTransform)chatButton.transform).sizeDelta = ((RectTransform)sendButton.transform).sizeDelta;
+
+        if (sendButton.GetComponent<ButtonPressEffect>() != null && chatButton.GetComponent<ButtonPressEffect>() == null)
+            chatButton.gameObject.AddComponent<ButtonPressEffect>();
     }
 
     // ───────────── 상태 ─────────────
@@ -104,10 +263,12 @@ public class LobbyChatView : MonoBehaviour
         if (!bound || client == null) return;
         LobbyChatClient.State state = client.Current;
 
+        // 로비 채팅을 안 쓰는 때는 버튼까지 통째로 숨긴다
         bool visible = state == LobbyChatClient.State.Connecting || state == LobbyChatClient.State.Online;
         group.alpha = visible ? 1f : 0f;
         group.blocksRaycasts = visible;
         group.interactable = visible;
+        if (!visible && open) SetOpen(false);
 
         bool online = state == LobbyChatClient.State.Online;
         input.interactable = online;
@@ -146,12 +307,17 @@ public class LobbyChatView : MonoBehaviour
         input.text = string.Empty;
         input.ActivateInputField(); // 엔터로 보낸 뒤에도 계속 입력할 수 있게 한다
         if (string.IsNullOrWhiteSpace(text)) return;
+        Debug.Log($"[LobbyChat] 보내기: {text}");
 
         // 보낸 사람 이름은 서버가 PlayFab에서 받은 닉네임으로 바꿔 쓴다. 여기 이름은 쓰이지 않는다
         ChatService.Lobby.Send(LocalPlayer.Nickname ?? "", -1, text);
     }
 
-    private void OnMessage(ChatMessage message) => AddLine(message);
+    private void OnMessage(ChatMessage message)
+    {
+        AddLine(message);
+        if (!open && !message.IsLocal && dot != null) dot.SetActive(true);
+    }
 
     private void RebuildLog()
     {
@@ -159,7 +325,7 @@ public class LobbyChatView : MonoBehaviour
         {
             var child = content.GetChild(i);
             if (child == lineTemplate) continue;
-            child.SetParent(null); // Destroy는 프레임 끝에 지워서, 바로 아래에서 줄 수를 셀 때 빠지게 먼저 뗀다
+            child.SetParent(null); // Destroy는 프레임 끝에 지워서, 먼저 떼어 줄 수에서 빠지게 한다
             Destroy(child.gameObject);
         }
         foreach (var message in ChatService.Lobby.History) AddLine(message, false);
@@ -218,7 +384,7 @@ public class LobbyChatView : MonoBehaviour
         {
             var child = content.GetChild(i);
             if (child == lineTemplate) continue;
-            child.SetParent(null); // 이번 프레임의 줄 수 세기에서 바로 빠지게 한다
+            child.SetParent(null);
             Destroy(child.gameObject);
             return;
         }
@@ -229,7 +395,7 @@ public class LobbyChatView : MonoBehaviour
 
     private void ScrollToEnd()
     {
-        if (scroll == null || !isActiveAndEnabled) return;
+        if (scroll == null || !open || !isActiveAndEnabled) return;
         Canvas.ForceUpdateCanvases();
         scroll.verticalNormalizedPosition = 0f;
     }
