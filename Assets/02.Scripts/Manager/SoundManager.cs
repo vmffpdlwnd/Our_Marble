@@ -61,7 +61,7 @@ public class SoundManager : MonoBehaviour
         { Sfx.TurnStart, new SfxInfo("Sfx_TurnStart", 1f, 2.7f) }, // 2.6초 뒤는 무음
         { Sfx.TimerTick, new SfxInfo("Sfx_TimerTick") },           // StartTimerTick으로 반복 재생
         { Sfx.Island,    new SfxInfo("Sfx_island") },
-        { Sfx.Fail,      new SfxInfo("Sfx_Fail", 1f, 4f) },        // 8초짜리라 앞부분만
+        { Sfx.Fail,      new SfxInfo("Sfx_Fail") },                // 녹음 세션에서 다섯 번째 비명만 잘라 둔 1.4초 파일
         { Sfx.Win,       new SfxInfo("Sfx_Win", 1f, 7f) },         // 6.7초 뒤는 무음
     };
 
