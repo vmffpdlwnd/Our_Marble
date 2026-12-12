@@ -46,6 +46,7 @@ public class LobbyChatView : MonoBehaviour
 
     private bool bound;
     private bool open;
+    private bool logDirty = true;   // 닫혀 있는 동안 온 글이 있어 열 때 다시 그려야 하는지
     private System.DateTime litAfter;   // 이 시각 뒤에 온 글만 새 글 점을 켠다 (다시 받은 지난 메시지로는 켜지 않게)
 
     public void Init(LobbyChatClient client, ToastView toast)
@@ -63,7 +64,7 @@ public class LobbyChatView : MonoBehaviour
         client.StateChanged += Refresh;
         client.SendRejected += OnSendRejected;
 
-        RebuildLog();
+        logDirty = true; // 지난 대화는 창을 열 때 그린다
         Refresh();
     }
 
@@ -130,6 +131,7 @@ public class LobbyChatView : MonoBehaviour
         if (value)
         {
             if (dot != null) dot.SetActive(false);
+            if (logDirty) RebuildLog(); // 닫혀 있는 동안 온 글은 창이 켜진 뒤에 그린다
             ScrollToEnd();
         }
         else if (input.isFocused)
@@ -339,14 +341,22 @@ public class LobbyChatView : MonoBehaviour
         ChatService.Lobby.Send(LocalPlayer.Nickname ?? "", -1, text);
     }
 
+    // 창이 닫혀 있으면 줄을 만들지 않고 점만 켠다. 한 번도 켜진 적 없는 창 안의 글자(TMP)는 크기를 잴 수 없어서,
+    // 닫힌 채로 줄을 만들다 오류가 나면 점까지 켜지지 않았다. 줄은 창을 열 때 한꺼번에 그린다
     private void OnMessage(ChatMessage message)
     {
+        if (!open)
+        {
+            logDirty = true;
+            if (!message.IsLocal && message.Time >= litAfter && dot != null) dot.SetActive(true);
+            return;
+        }
         AddLine(message);
-        if (!open && !message.IsLocal && message.Time >= litAfter && dot != null) dot.SetActive(true);
     }
 
     private void RebuildLog()
     {
+        logDirty = false;
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             var child = content.GetChild(i);

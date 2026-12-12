@@ -36,6 +36,7 @@ public class InGameChatView : MonoBehaviour
 
     private bool bound;
     private bool open;
+    private bool logDirty = true;   // 닫혀 있는 동안 온 글이 있어 열 때 다시 그려야 하는지
 
     public bool IsOpen => open;
 
@@ -137,7 +138,7 @@ public class InGameChatView : MonoBehaviour
         if (!bound) return;
         RoomChatBridge.Attach(); // 게임 씬에서도 방 채팅을 보내고 받는다
         ChatService.Room.MessageReceived += OnMessage;
-        RebuildLog(); // 대기방에서 하던 대화와 꺼져 있던 동안 온 글까지 다시 그린다
+        logDirty = true; // 대기방에서 하던 대화와 꺼져 있던 동안 온 글까지 창을 열 때 다시 그린다
     }
 
     private void OnDisable()
@@ -254,6 +255,7 @@ public class InGameChatView : MonoBehaviour
         if (value)
         {
             if (dot != null) dot.SetActive(false);
+            if (logDirty) RebuildLog(); // 닫혀 있는 동안 온 글은 창이 켜진 뒤에 그린다
             ScrollToEnd();
         }
         else if (input.isFocused)
@@ -277,14 +279,22 @@ public class InGameChatView : MonoBehaviour
         ChatService.Room.Send(LocalPlayer.Nickname ?? "", 0, text);
     }
 
+    // 창이 닫혀 있으면 줄을 만들지 않고 점만 켠다. 한 번도 켜진 적 없는 창 안의 글자(TMP)는 크기를 잴 수 없어서,
+    // 닫힌 채로 줄을 만들다 오류가 나면 점까지 켜지지 않았다. 줄은 창을 열 때 한꺼번에 그린다
     private void OnMessage(ChatMessage message)
     {
+        if (!open)
+        {
+            logDirty = true;
+            if (!message.IsLocal && dot != null) dot.SetActive(true);
+            return;
+        }
         AddLine(message);
-        if (!open && !message.IsLocal && dot != null) dot.SetActive(true);
     }
 
     private void RebuildLog()
     {
+        logDirty = false;
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             var child = content.GetChild(i);
