@@ -96,6 +96,9 @@ public class LobbyManager : MonoBehaviour
     private bool IsUsable => connection == ConnectionState.Connected || connection == ConnectionState.Offline;
     private bool CanRequest => !Busy && IsUsable;
 
+    /// <summary>로비 전체 채팅 연결 (v1.4.0). Awake에서 이 오브젝트에 붙인다. 로비 채팅 화면이 상태를 본다</summary>
+    public LobbyChatClient LobbyChat { get; private set; }
+
     private readonly List<RoomSummary> rooms = new List<RoomSummary>();
     private readonly Dictionary<string, RowView> rows = new Dictionary<string, RowView>();
     private string selectedId;
@@ -231,6 +234,10 @@ public class LobbyManager : MonoBehaviour
     {
         if (uiRoot == null) Reset();
         if (uiRoot == null) { Debug.LogError("[Lobby] 'UI' 루트를 찾을 수 없습니다.", this); enabled = false; return; }
+
+        // 로비 전체 채팅. 이 오브젝트와 같이 켜지고 꺼져서, 로비 씬에 있는 동안만 연결한다
+        LobbyChat = GetComponent<LobbyChatClient>();
+        if (LobbyChat == null) LobbyChat = gameObject.AddComponent<LobbyChatClient>();
 
         // 게임을 마치고 같은 방으로 돌아온 경우만 방을 유지한다
         if (!SceneFlow.IsReturningToRoom)

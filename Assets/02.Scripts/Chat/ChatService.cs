@@ -5,10 +5,11 @@ using System.Collections.Generic;
 public struct ChatMessage
 {
     public string Sender;     // 보낸 사람 닉네임
-    public int ColorIndex;    // 보낸 사람의 플레이어 색 번호 (0~3)
+    public int ColorIndex;    // 보낸 사람의 플레이어 색 번호 (0~3). 로비 채팅은 색이 없어서 -1
     public string Text;
     public bool IsLocal;      // 내가 보낸 메시지인지
     public DateTime Time;     // 보낸 시각
+    public string AccountId;  // 보낸 사람의 계정 번호(PlayFab ID). 로비 채팅만 있고 방 채팅은 비어 있다 (채팅 신고에 쓴다)
 }
 
 /// <summary>
