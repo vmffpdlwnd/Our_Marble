@@ -96,6 +96,9 @@ public class LobbyManager : MonoBehaviour
     private bool IsUsable => connection == ConnectionState.Connected || connection == ConnectionState.Offline;
     private bool CanRequest => !Busy && IsUsable;
 
+    /// <summary>로비 전체 채팅 연결 (v1.4.0). Awake에서 이 오브젝트에 붙인다. 로비 채팅 화면이 상태를 본다</summary>
+    public LobbyChatClient LobbyChat { get; private set; }
+
     private readonly List<RoomSummary> rooms = new List<RoomSummary>();
     private readonly Dictionary<string, RowView> rows = new Dictionary<string, RowView>();
     private string selectedId;
@@ -232,12 +235,16 @@ public class LobbyManager : MonoBehaviour
         if (uiRoot == null) Reset();
         if (uiRoot == null) { Debug.LogError("[Lobby] 'UI' 루트를 찾을 수 없습니다.", this); enabled = false; return; }
 
+        // 로비 전체 채팅. 이 오브젝트와 같이 켜지고 꺼져서, 로비 씬에 있는 동안만 연결한다
+        LobbyChat = GetComponent<LobbyChatClient>();
+        if (LobbyChat == null) LobbyChat = gameObject.AddComponent<LobbyChatClient>();
+
         // 게임을 마치고 같은 방으로 돌아온 경우만 방을 유지한다
         if (!SceneFlow.IsReturningToRoom)
         {
             CurrentRoom = null;
             PlayingRoomId = null;
-            ChatService.Clear(); // 지난 방의 채팅이 다음 방에 남지 않게 한다
+            ChatService.Room.Clear(); // 지난 방의 채팅이 다음 방에 남지 않게 한다
         }
         // 재접속으로 게임에 들어갔다 돌아온 경우 CurrentRoom은 없지만 PlayingRoomId는 있다. 이때도 방 안으로 본다.
         inRoom = CurrentRoom != null || PlayingRoomId != null;
@@ -246,6 +253,7 @@ public class LobbyManager : MonoBehaviour
         
         Bind();
         WireEvents();
+        BindLobbyChat();
         RefreshProfile();
         ShowProfile(false);
         
@@ -295,6 +303,16 @@ public class LobbyManager : MonoBehaviour
         SyncAll();
     }
     
+    // 로비 전체 채팅 창 (v1.4.0). Canvas_Lobby/LobbyChatPanel이 없으면 창 없이 연결만 한다
+    private void BindLobbyChat()
+    {
+        var panel = uiRoot.Find("Canvas_Lobby/LobbyChatPanel");
+        if (panel == null) { Debug.LogWarning("[Lobby] Canvas_Lobby/LobbyChatPanel이 없어 로비 채팅 창을 띄우지 않습니다.", this); return; }
+        var view = panel.GetComponent<LobbyChatView>();
+        if (view == null) view = panel.gameObject.AddComponent<LobbyChatView>();
+        view.Init(LobbyChat, toast);
+    }
+
     private void OnEnable()
     {
         if (Net == null) { Debug.LogError("[Lobby] LobbyNetwork.Instance가 없습니다.", this); return; }
@@ -306,7 +324,7 @@ public class LobbyManager : MonoBehaviour
         Net.OnGameStarted += HandleGameStarted;
         Net.OnLobbyError += HandleLobbyError;
         Net.OnChatBroadcast += HandleChatBroadcast;
-        ChatService.SendRequested = SendChat;
+        ChatService.Room.SendRequested = SendChat;
         
         Net.OnConnected += HandleConnected;
         PortraitLibrary.Changed += HandlePortraitChanged;
@@ -324,7 +342,7 @@ public class LobbyManager : MonoBehaviour
         Net.OnGameStarted -= HandleGameStarted;
         Net.OnLobbyError -= HandleLobbyError;
         Net.OnChatBroadcast -= HandleChatBroadcast;
-        if (ChatService.SendRequested == (System.Action<ChatMessage>)SendChat) ChatService.SendRequested = null;
+        if (ChatService.Room.SendRequested == (System.Action<ChatMessage>)SendChat) ChatService.Room.SendRequested = null;
         
         Net.OnConnected -= HandleConnected;
         PortraitLibrary.Changed -= HandlePortraitChanged;
@@ -742,7 +760,7 @@ public class LobbyManager : MonoBehaviour
         EndRequest();
         inRoom = false;
         CurrentRoom = null;
-        ChatService.Clear(); // 나간 방의 채팅은 지운다
+        ChatService.Room.Clear(); // 나간 방의 채팅은 지운다
         PlayingRoomId = null;
         if (roomSetup != null && roomSetup.IsOpen) roomSetup.Close();
         if (!requested) ShowToast("방에서 나왔어요");
@@ -781,7 +799,7 @@ public class LobbyManager : MonoBehaviour
     {
         var players = CurrentRoom?.Players;
         int index = players != null ? players.FindIndex(p => p.playerId == playerId) : -1;
-        ChatService.Receive(new ChatMessage
+        ChatService.Room.Receive(new ChatMessage
         {
             Sender = index >= 0 ? players[index].nickname : "알 수 없음",
             ColorIndex = Mathf.Max(0, index), // 색은 자리 순서로 정한다 (ApplyRoomSnapshot과 같다)

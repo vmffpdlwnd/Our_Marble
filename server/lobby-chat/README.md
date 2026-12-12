@@ -1,0 +1,55 @@
+# 로비 채팅 서버
+
+로비 전체 채팅(v1.4.0)을 맡는 Cloudflare Worker입니다. 규칙과 구조는 [`docs/기획서.md`](../../docs/기획서.md)의 "대화 시스템 (v1.4 계획)"에 있습니다.
+
+- Worker(`src/index.js`의 `fetch`)가 `/lobby` WebSocket 연결을 받아 Durable Object 채팅방 하나(`LobbyChatRoom`)에 넘깁니다.
+- 채팅방은 받은 메시지를 접속한 사람 모두에게 뿌리기만 합니다. 글자 수(60자), 도배 제한, 욕설 가리기(`src/filter.js`)는 여기서 합니다.
+- 닉네임은 클라이언트가 보낸 값이 아니라, 클라이언트가 보낸 PlayFab 세션 티켓으로 서버가 PlayFab에 물어 받습니다(사칭 방지). 온라인 차단(4~7단계) 중인 계정은 받지 않습니다.
+- 이 서버가 꺼져도 게임은 그대로 됩니다. 클라이언트는 로비 채팅만 끕니다.
+
+## 주고받는 글
+
+연결 주소는 `wss://<Worker 주소>/lobby`입니다. 글은 JSON 한 줄이고 `t`가 종류입니다.
+
+| 방향 | 글 | 설명 |
+| --- | --- | --- |
+| 클라이언트 → 서버 | `{ "t": "auth", "ticket": "..." }` | 연결하자마자 한 번. 10초 안에 안 보내면 끊습니다 |
+| 클라이언트 → 서버 | `{ "t": "chat", "text": "..." }` | 채팅 |
+| 서버 → 클라이언트 | `{ "t": "ready", "pid": "...", "name": "..." }` | 계정 확인 끝 |
+| 서버 → 클라이언트 | `{ "t": "history", "items": [...] }` | 지난 메시지 30개 (오래된 것부터) |
+| 서버 → 클라이언트 | `{ "t": "chat", "pid", "name", "text", "time", "mine" }` | 채팅. `mine`은 내가 보낸 글인지 |
+| 서버 → 클라이언트 | `{ "t": "error", "code": "rate" \| "muted" \| "auth", "wait": 3000 }` | 너무 빠름(1초에 한 번), 도배로 30초 막힘(10초에 5번 넘음), 계정 확인 전 |
+
+끊는 코드: `4001` 같은 계정이 다른 곳에서 접속, `4003` 계정 확인 실패, `4004` 온라인 차단, `4008` 계정 확인 시간 초과
+
+## 처음 한 번
+
+1. [Node.js](https://nodejs.org/) 20 이상을 설치합니다.
+2. 이 폴더(`server/lobby-chat`)에서 `npm install`
+3. `npx wrangler login` (브라우저에서 Cloudflare 계정으로 로그인)
+
+Cloudflare 키나 토큰은 저장소에 두지 않습니다. `wrangler login`이 내 PC에만 저장합니다.
+
+## 내 PC에서 시험하기
+
+1. 이 폴더에 `.dev.vars` 파일을 만들고 `DEV_SKIP_AUTH=1` 한 줄을 넣습니다. (저장소에 올라가지 않습니다)
+2. `npm run dev` → `ws://127.0.0.1:8787/lobby`에 서버가 뜹니다.
+3. `DEV_SKIP_AUTH`가 켜져 있으면 `auth`의 `ticket` 자리에 아무 닉네임이나 넣어도 그 이름으로 들어갑니다. 진짜 티켓 확인을 건너뛰므로 PlayFab 없이 시험할 수 있습니다. 이 값은 `localhost`로 들어온 연결에서만 먹히고, 배포된 서버에서는 무시됩니다.
+
+욕설 필터만 확인할 때는 `npm test`
+
+## 배포
+
+지금 배포된 주소는 `https://our-marble-lobby-chat.azzu305.workers.dev`이고(2026-12-12 첫 배포), 클라이언트는 `wss://our-marble-lobby-chat.azzu305.workers.dev/lobby`로 연결합니다(`LobbyChatClient.ServerUrl`). 이 주소를 브라우저로 열면 `Not found`가 나오는 것이 정상입니다(`/lobby` WebSocket만 받습니다).
+
+서버 코드(`src/`, `wrangler.jsonc`)를 바꾸면 그 버전의 마지막 할 일("배포 전 서버 적용과 확인")에서 다시 배포합니다. (기획서 "서버 쪽을 바꾸는 규칙") 이미 배포된 서버는 지금 나가 있는 게임에 영향이 없습니다(로비 채팅이 없는 빌드는 연결하지 않습니다).
+
+```
+npx wrangler deploy
+```
+
+배포가 바뀌어도 주소는 그대로입니다. Worker 이름(`wrangler.jsonc`의 `name`)이나 Cloudflare 계정을 바꾸면 주소가 바뀌므로 `LobbyChatClient.ServerUrl`도 같이 고칩니다.
+
+## 무료 범위
+
+Workers Free 플랜에서 돌아갑니다. Durable Object는 무료 플랜에서 SQLite 저장소로만 만들 수 있어서 `wrangler.jsonc`의 `new_sqlite_classes`로 만들었습니다. 요청은 하루 10만 번까지이고(받는 WebSocket 메시지는 20개를 요청 1번으로 셉니다), 넘으면 그날은 연결이 실패하고 UTC 0시에 풀립니다. 아무도 말하지 않을 때는 채팅방이 잠들어(WebSocket Hibernation) 시간 비용이 들지 않습니다. 무료 범위는 바뀔 수 있으므로 배포 전에 Cloudflare 대시보드와 문서에서 확인합니다.

@@ -1,0 +1,23 @@
+// 로비 전체 채팅 서버 설정 (Cloudflare Workers + Durable Objects)
+// 배포: 이 폴더에서 npx wrangler deploy (자세한 것은 README.md)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "our-marble-lobby-chat",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // PlayFab Title ID (비밀 값이 아니다. 클라이언트 PlayFabConfig.TitleId와 같다)
+  "vars": {
+    "PLAYFAB_TITLE_ID": "1D07CB"
+  },
+
+  // 로비 채팅방 (Durable Object). 무료 플랜은 SQLite 저장소만 쓸 수 있어서 new_sqlite_classes로 만든다
+  "durable_objects": {
+    "bindings": [
+      { "name": "LOBBY_CHAT", "class_name": "LobbyChatRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["LobbyChatRoom"] }
+  ]
+}

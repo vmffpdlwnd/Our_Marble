@@ -1,0 +1,13 @@
+{
+  "name": "our-marble-lobby-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/filter.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

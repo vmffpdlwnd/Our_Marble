@@ -30,7 +30,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 - 수정 위치는 줄 번호가 아니라 **"~ 함수 밑에", "~ 주석 위에"**처럼 함수나 주석 이름으로 안내한다. (줄 번호는 금방 어긋난다)
 - 사용자에게 보이는 새 한국어 글은 번역할 수 있게 쓴다. 코드가 글자를 넣을 때는 `Loc.Bind(label, "문장")`이나 `Loc.T("문장")`을 쓰고, 숫자나 이름이 들어가면 `Loc.T("{0}명", n)`처럼 자리표를 쓴다. 씬과 프리팹에 적힌 글은 자동으로 묶이니 번역표에만 추가한다. 번역표는 `Assets/Resources/Localization/en.txt`이고, 키는 코드와 씬의 글과 한 글자도 다르면 안 된다. 다른 화면이나 요청에 넘기거나 값을 찾는 데 쓰는 글(맵 이름 등)은 번역하지 않고 보여 줄 때만 번역한다. `Rules/`에서는 쓰지 않는다. 자리가 좁은 곳(보드 칸 이름 등)은 `Loc.TShort`를 쓰고 번역표에 `칸:한국어 문장`으로 짧은 영어를 따로 적는다. 사람이 정한 이름(닉네임, 방 이름)은 `Loc.TName`을 쓴다. 영어는 한국어보다 글자가 길어서, 새 글을 만들 때 칸 크기를 보고 짧게 쓴다.
 - 호스트와 클라이언트가 같은 규칙 코드(`Rules/`)를 쓴다. 규칙은 화면(Unity 오브젝트)을 몰라야 한다.
-- `PlayFab Secret Key`와 Photon secret 값은 코드, 설정 파일, 저장소 어디에도 넣지 않는다.
+- `PlayFab Secret Key`, Photon secret 값, Cloudflare API 토큰은 코드, 설정 파일, 저장소 어디에도 넣지 않는다.
 
 ## 문서 갱신
 
@@ -53,7 +53,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 로비: 방 목록, 방 만들기, 방 이름 입력 | `Manager/LobbyManager`, 방 이름 규칙은 `State/RoomNames` |
 | 방 코드로 입장 | `UI/Views/JoinByCodePopup`, 코드 규칙은 `Network/Photon/RoomCodeRules` |
 | 방 코드 복사(칩을 눌렀을 때) | `LobbyManager`의 `CopyRoomCode` → `Util/ClipboardCopy` |
-| 대기방 화면(준비, 설정, 채팅) | `UI/Views/RoomSetupView`, 채팅 창구는 `Chat/ChatService` |
+| 대기방 화면(준비, 설정, 채팅) | `UI/Views/RoomSetupView`, 채팅 창구는 `Chat/ChatService` (통로 `Room`은 대기방과 인게임, `Lobby`는 로비 전체 채팅) |
 | 설정창(배경음, 효과음, 언어 선택) | `UI/Views/Common/SettingsView` + `Canvas_Settings` 프리팹. 로비(`LobbyManager`), 게임(`UIManager`), 로그인(`TitleManager`, `Canvas_Login/SettingsButton`)이 같은 프리팹을 쓴다. 언어 선택 줄은 `SettingsView`가 코드로 만든다 |
 | 배경음과 효과음 | `Manager/SoundManager` (첫 씬에서 스스로 생김. 씬 이름으로 `Resources/Audio/Bgm/Bgm_이름`, 효과음 종류 `Sfx`와 파일 표 `SfxTable`, UI 클릭과 내 돈 소리는 자동). 볼륨은 `SettingsView.BgmVolume`, `SfxVolume`, `SoundChanged`. 소리 파일은 `Assets/Resources/Audio/` |
 | 한/영 전환(번역) | `Localization/Loc`(언어 저장, `Loc.T`, `Loc.Bind`, `Loc.TName`, `Loc.TShort`, `Loc.Rank`, 값이 끝에 붙은 글의 앞부분 번역, 씬이 열릴 때 한국어 글자 자동 묶기), `Localization/LocalizedText`(언어가 바뀌면 글자를 다시 번역). 번역표는 `Assets/Resources/Localization/en.txt` (한국어 문장이 키). 빠진 글 점검은 `tools/check_translations.py` |
@@ -70,6 +70,9 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 계정과 전적(PlayFab) | `Network/PlayFab/` (`PlayFabIdentity`, `PlayFabProfile`, `PlayFabRest`, `GameRecord`) |
 | 전적은 호스트가 관리 (v1.3.3, 봇전은 기록하지 않음: `GameRecord.IsRecorded`, 잠수 판정(라운드 기준, 절반 이상이면 탈주로 패배): `HostGameService.AwayRoundRatio`, `IsDeserted`, 기준 `RankingRules.DesertAwayRatio`, 승자 `RankingRules.FindWinner`, 끝날 때 알림 `GAME_SUMMARY`(`GameNetwork.LastSummary`, 결과 창 앞 토스트)) | `Network/PlayFab/GameReport` (방장이 게임 끝에 참가자 모두의 결과를 서버 함수 `reportGame`에 보고. `HostGameService.GameEnded`, 판 번호는 `GameState.GameKey`, 계정은 `PlayerRegistry.AccountIdOf`). 클라이언트는 전적을 받아 오기만 한다(`PlayFabProfile.SyncRecordAsync`) |
 | 서버 함수 (PlayFab CloudScript, Legacy) | `cloudscript/cloudscript.js` (저장소 맨 위. `reportGame`, `reportResult`, `settleGame`, `moveAccount`, 경고와 제재 단계). Game Manager의 Revisions (Legacy)에 손으로 올리고, 버전 중간에는 Live로 바꾸지 않는다(그 버전의 마지막 "배포 전 서버 적용과 확인"에서 바꾼다). 비밀 키는 Title Internal Data `AdminSecretKey` |
+| 로비 채팅 서버 (v1.4.0 2번, Cloudflare Workers + Durable Objects) | `server/lobby-chat/` (저장소 맨 위. `src/index.js`의 `LobbyChatRoom`이 WebSocket을 받아 모두에게 뿌린다. 계정 확인은 세션 티켓으로 PlayFab Client API(`GetAccountInfo`, 온라인 차단은 `GetUserReadOnlyData`의 `Sanction`), 글자 수, 도배 제한, 욕설 가리기는 `src/filter.js`). 설정은 `wrangler.jsonc`, 시험과 배포는 `server/lobby-chat/README.md`. 배포는 그 버전의 마지막 "배포 전 서버 적용과 확인"에서 `npx wrangler deploy`. Cloudflare 키는 저장소에 두지 않는다 |
+| 로비 채팅 연결 (v1.4.0 3번) | `Chat/LobbyChatClient` (LobbyManager가 로비 씬에서 붙인다. 온라인일 때만 서버에 연결하고 세션 티켓으로 계정 확인, 받은 글을 `ChatService.Lobby`로. 끊기면 2초부터 최대 30초 간격으로 다시 연결, 4001과 4004는 로비에 다시 들어올 때까지 쉼. 서버 주소는 `LobbyChatClient.ServerUrl`, 개발용 실행 인자 `-lobbyChatUrl`), 소켓은 `Chat/LobbyChatSocket` (Windows와 에디터는 `ClientWebSocket`, 웹은 `Plugins/WebGL/LobbyChatSocket.jslib`) |
+| 로비 채팅 창 (v1.4.0 4번) | `UI/Views/LobbyChatView` (씬의 `Canvas_Lobby/LobbyChatPanel`에 LobbyManager가 붙인다. 구조는 대기방 `ChatPanel`과 같다. 로비 채팅을 안 쓰는 때는 CanvasGroup으로 숨기고, 연결 중에는 입력을 막는다. 서버가 거절한 글은 토스트) |
 | 경고와 제재 단계 (v1.3.3 11번, 0~3단계 방 생성 불가, 4~7단계 온라인 차단) | 단계는 서버 함수가 맞대조를 확정할 때 정해 읽기 전용 데이터 `Sanction`에 쓴다(`cloudscript.js`의 "경고와 제재 단계"). 판단은 `Network/PlayFab/SanctionRules`, 읽기는 `PhotonConnection.CheckSanctionAsync`(값 `Sanction`, 온라인 차단이면 `Blocked`가 `MaintenanceBlock.Banned`), 방 만들기 막기와 안내는 `PhotonLobbyBridge.CreateRoomFlow`(`RoomBanMessage`, `BannedMessage`). 탈주 구별은 `HostGameService.DeclaredBankruptcy` → `GameReport`의 `deserted` |
 | 개발용 점검 무시 (v1.3.3 11번, 서버를 닫아 둔 채 확인) | F2 창(`PhotonDebugPanel`)의 "점검 무시" → `PhotonConnection.IgnoreMaintenance` (에디터와 개발 빌드만, 점검만 무시) |
 | 로그인은 한 기기에서만 (v1.3.3 접속 규칙 1, 나중에 로그인한 기기가 이김) | `Network/PlayFab/LoginDevice` (기기 표시를 PlayFab 계정 데이터 `LoginDevice`에 기록하고 30초마다 확인). 기록과 확인은 `PhotonConnection.JoinLobby`의 `Device.ClaimOrVerifyAsync`, 주기 확인은 `PhotonConnection.Update`의 `Device.Tick`, 새 로그인은 `PhotonAutoStart`(로그인 씬)와 계정 변경 때 `Device.NewLogin`. 밀려나면 `PhotonLobbyBridge.LeaveForOtherDevice` → `SceneFlow.ToLogin` |

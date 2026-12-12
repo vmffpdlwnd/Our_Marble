@@ -140,6 +140,15 @@ public class PlayFabIdentity
         return loginTask;
     }
 
+    /// <summary>
+    /// 로그인한 세션 티켓을 돌려준다. 로그인이 안 돼 있으면 먼저 로그인하고, 못 하면 null.
+    /// 로비 채팅 서버(v1.4.0)가 이 티켓으로 PlayFab에 계정을 물어 닉네임을 받는다. 다른 곳에 저장하거나 화면에 보이지 않는다.
+    /// </summary>
+    public async Task<string> GetSessionTicketAsync()
+    {
+        return await EnsureLoggedIn() ? sessionTicket : null;
+    }
+
     private async Task<bool> LoginAsync()
     {
         try

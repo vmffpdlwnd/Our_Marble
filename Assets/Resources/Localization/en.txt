@@ -599,3 +599,11 @@ BBG치킨	BBG Chicken
 # ── 결과 확인 대기 (v1.3.3, RoomSetupView.SetStartLock, LocalLobbyHost.HandleStartGame) ──
 결과 확인 대기 {0}	Waiting for results {0}
 결과를 확인하지 못한 사람을 기다리고 있어요	Waiting for players who haven't seen the results
+
+# ── 로비 채팅 (v1.4.0) ──
+로비 채팅	Lobby Chat
+로비 채팅에 연결하는 중...	Connecting to lobby chat...
+조금 천천히 보내 주세요	Please slow down
+너무 빨리 보내서 {0}초 동안 보낼 수 없어요	Too fast. You can send again in {0}s
+로비 채팅에 연결되지 않았어요	Not connected to lobby chat
+다른 곳에서 같은 계정으로 로비 채팅에 들어가서 여기서는 껐어요	Lobby chat was opened elsewhere with this account, so it's off here
