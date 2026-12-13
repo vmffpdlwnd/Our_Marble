@@ -62,7 +62,7 @@ public class ReportPopup : MonoBehaviour
         return button;
     }
 
-    private static void BorrowStyle(Image shapeSource, TMP_Text fontSource)
+    internal static void BorrowStyle(Image shapeSource, TMP_Text fontSource)
     {
         if (shapeSource != null && shapeSource.sprite != null)
         {
@@ -295,7 +295,7 @@ public class ReportPopup : MonoBehaviour
 
     // ───────────── 도우미 ─────────────
 
-    private static RectTransform NewRect(string name, Transform parent)
+    internal static RectTransform NewRect(string name, Transform parent)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.layer = parent.gameObject.layer;
@@ -304,7 +304,7 @@ public class ReportPopup : MonoBehaviour
         return rect;
     }
 
-    private static Image AddShape(RectTransform rect, Color color)
+    internal static Image AddShape(RectTransform rect, Color color)
     {
         var image = rect.gameObject.AddComponent<Image>();
         image.sprite = shape;
@@ -314,7 +314,7 @@ public class ReportPopup : MonoBehaviour
         return image;
     }
 
-    private static TMP_Text NewText(string name, Transform parent, float size, Color color, TextAlignmentOptions alignment)
+    internal static TMP_Text NewText(string name, Transform parent, float size, Color color, TextAlignmentOptions alignment)
     {
         var text = NewRect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
         if (font != null) text.font = font;
@@ -325,7 +325,7 @@ public class ReportPopup : MonoBehaviour
         return text;
     }
 
-    private static Button CreateButton(Transform parent, string name, string label, Color background, Color textColor, float fontSize)
+    internal static Button CreateButton(Transform parent, string name, string label, Color background, Color textColor, float fontSize)
     {
         var rect = NewRect(name, parent);
         Image image = AddShape(rect, background);
@@ -342,7 +342,7 @@ public class ReportPopup : MonoBehaviour
         return button;
     }
 
-    private static void Stretch(RectTransform rect)
+    internal static void Stretch(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
@@ -350,7 +350,7 @@ public class ReportPopup : MonoBehaviour
     }
 
     // 창 위쪽 가운데를 기준으로 놓는다
-    private static void PlaceTop(RectTransform rect, float top, float width, float height)
+    internal static void PlaceTop(RectTransform rect, float top, float width, float height)
     {
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
         rect.pivot = new Vector2(0.5f, 1f);

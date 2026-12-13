@@ -25,6 +25,7 @@ public class SettingsView : UIView
 
     private const float RowStep = 112f;            // 설정 한 줄(96)과 줄 사이 간격(16). 배경음과 효과음 줄 사이 간격과 같다.
     private const float LanguageButtonWidth = 180f;
+    private const float SupportButtonWidth = 220f;  // "계정 번호 복사"가 들어가게 언어 버튼보다 넓게
 
     /// <summary>스위치와 슬라이더 한 줄(배경음 또는 효과음).</summary>
     [System.Serializable]
@@ -91,6 +92,7 @@ public class SettingsView : UIView
         SetOnClick(confirmButton, Close);
         BuildLanguageSection();
         BuildNewbieSection();
+        BuildSupportSection();
     }
 
     public override void Open()
@@ -284,5 +286,60 @@ public class SettingsView : UIView
         bool canChange = FindAnyObjectByType<LobbyManager>() != null;
         newbie.toggle.interactable = canChange;
         if (newbieGroup != null) newbieGroup.alpha = canChange ? 1f : 0.45f;
+    }
+
+    // ───────────── 문의 줄 (v1.4.0) ─────────────
+    // 언어 줄처럼 효과음 줄을 복사해 코드로 만들고, 뉴비 옵션 줄 아래에 둔다. 타이틀, 로비, 게임이 같은 설정창이라 어디서든 쓸 수 있다.
+
+    private void BuildSupportSection()
+    {
+        var window = transform.Find("SettingsPopup/Window") as RectTransform;
+        var sfxSection = window != null ? window.Find("SfxSection") as RectTransform : null;
+        if (window == null || sfxSection == null || confirmButton == null) return;
+        if (window.Find("SupportSection") != null) return; // 이미 만들었다
+
+        var section = Instantiate(sfxSection, window);
+        section.name = "SupportSection";
+        section.anchoredPosition = sfxSection.anchoredPosition + new Vector2(0f, -RowStep * 3f); // 뉴비 옵션 줄 아래
+        foreach (string child in new[] { "SfxSlider", "SfxToggle", "ValueChip" })
+        {
+            var t = section.Find(child);
+            if (t == null) continue;
+            t.gameObject.SetActive(false);
+            Destroy(t.gameObject);
+        }
+
+        window.sizeDelta += new Vector2(0f, RowStep);
+
+        var labelTransform = section.Find("Label");
+        if (labelTransform != null) Loc.Bind(labelTransform.GetComponent<TMP_Text>(), "도움");
+
+        Button contact = MakeSupportButton(section, "ContactButton", "문의하기", -24f);
+        Button copyId = MakeSupportButton(section, "CopyIdButton", "계정 번호 복사", -24f - SupportButtonWidth - 12f);
+        contact.onClick.AddListener(() => AppLinks.Open(AppLinks.BoardUrl));
+        copyId.onClick.AddListener(() =>
+        {
+            string message = AppLinks.CopyAccountId();
+            var toast = FindAnyObjectByType<ToastView>(FindObjectsInactive.Include); // 토스트는 씬마다 있다
+            if (toast != null) toast.ShowText(message);
+        });
+    }
+
+    private Button MakeSupportButton(RectTransform parent, string objectName, string caption, float x)
+    {
+        Button button = MakeLanguageButton(parent, objectName, caption, x);
+        ((RectTransform)button.transform).sizeDelta = new Vector2(SupportButtonWidth, 56f);
+        if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.Neutral;
+
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            label.color = UIPalette.Ink;
+            label.fontSizeMax = label.fontSize; // 영어는 길어서, 칸에 안 들어가면 글자를 줄인다
+            label.fontSizeMin = 14f;
+            label.enableAutoSizing = true;
+            Loc.Bind(label, caption);
+        }
+        return button;
     }
 }

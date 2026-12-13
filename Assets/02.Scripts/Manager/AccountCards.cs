@@ -52,6 +52,7 @@ public class AccountCards : MonoBehaviour
     private TMP_InputField emailInput, passwordInput;
     private Toggle saveEmailToggle;
     private Button forgotButton, loginButton, signupButton, backButton;
+    private Button copyIdButton; // 내 계정 카드의 "내 계정 번호 복사" (v1.4.0). 씬에 없고 코드로 만든다
     private TMP_Text titleText, hintText, loginLabel, signupLabel, forgotLabel, passwordPlaceholder;
     private string passwordPlaceholderDefault;
 
@@ -107,6 +108,7 @@ public class AccountCards : MonoBehaviour
         passwordPlaceholder = passwordInput.placeholder as TMP_Text;
         passwordPlaceholderDefault = passwordPlaceholder != null ? passwordPlaceholder.text : null;
         BuildHeader();
+        BuildCopyIdButton();
 
         emailLoginButton.onClick.AddListener(OnEmailLoginButton);
         loginButton.onClick.AddListener(OnLoginButton);
@@ -222,6 +224,18 @@ public class AccountCards : MonoBehaviour
         hintText.raycastTarget = false;
     }
 
+    // 내 계정 카드에는 비밀번호 칸이 없어서 그 자리에 "내 계정 번호 복사" 버튼을 둔다. 아래의 가입 버튼을 복제해 만든다
+    private void BuildCopyIdButton()
+    {
+        copyIdButton = Instantiate(signupButton, loginCard);
+        copyIdButton.name = "CopyIdButton";
+        copyIdButton.onClick.RemoveAllListeners();
+        ((RectTransform)copyIdButton.transform).anchoredPosition = ((RectTransform)passwordInput.transform).anchoredPosition;
+        SetText(LabelOf(copyIdButton), "내 계정 번호 복사");
+        copyIdButton.onClick.AddListener(() => showToast(AppLinks.CopyAccountId()));
+        copyIdButton.gameObject.SetActive(false);
+    }
+
     // ───────────── 카드 열고 닫기 ─────────────
 
     private void OnEmailLoginButton()
@@ -290,6 +304,7 @@ public class AccountCards : MonoBehaviour
         passwordInput.gameObject.SetActive(!account);
         if (saveEmailToggle != null) saveEmailToggle.gameObject.SetActive(!account);
         if (forgotButton != null) forgotButton.gameObject.SetActive(!account);
+        if (copyIdButton != null) copyIdButton.gameObject.SetActive(account);
 
         if (account)
         {
