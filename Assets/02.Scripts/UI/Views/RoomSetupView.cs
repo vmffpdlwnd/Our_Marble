@@ -34,6 +34,7 @@ public class RoomSetupView : UIView
         public bool IsHost;
         public bool IsBot;   // 봇이면 준비 대신 "봇" 표시를 단다
         public bool IsReady;
+        public Action OnReport; // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
     }
 
     /// <summary>방장이 정하는 게임 설정 한 묶음. 적용 버튼을 누르면 이 묶음 전체가 한 번에 전달된다.</summary>
@@ -75,6 +76,7 @@ public class RoomSetupView : UIView
         public RectTransform bubble;   // 초상화 위 말풍선
         public TMP_Text bubbleText;
         [NonSerialized] public Sequence bubbleTween;
+        [NonSerialized] public Button reportButton; // 코드로 만든다
     }
 
     [SerializeField] private Image mapImage;
@@ -738,6 +740,7 @@ public class RoomSetupView : UIView
         }
 
         SetActive(r.hostBadge, !slot.IsEmpty && slot.IsHost);
+        SetReportButton(r, slot.IsEmpty ? null : slot.OnReport);
 
         // 방장은 준비 표시가 없다. 봇은 항상 준비된 상태라 준비 대신 "봇" 표시를 단다
         bool showReady = !slot.IsEmpty && !slot.IsHost;
@@ -753,6 +756,19 @@ public class RoomSetupView : UIView
         }
 
         RefreshAll();
+    }
+
+    // 자리 오른쪽 아래에 신고 버튼을 둔다 (v1.4.0)
+    private static void SetReportButton(SlotRefs r, Action onReport)
+    {
+        if (r.background == null) return;
+        Button button = ReportPopup.SetButton(ref r.reportButton, r.background.transform, r.readyBadge, r.readyText, onReport);
+        if (button == null) return;
+
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
+        rect.sizeDelta = new Vector2(76f, 34f);
+        rect.anchoredPosition = new Vector2(-14f, 14f);
     }
 
     private bool localReady;

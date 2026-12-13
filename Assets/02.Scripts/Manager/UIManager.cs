@@ -1009,6 +1009,16 @@ public class UIManager : MonoBehaviour
         return null;
     }
 
+    // 신고 버튼을 눌렀을 때 할 일. 자기 자신과 봇은 null이라 버튼이 없다 (v1.4.0)
+    private Action ReportActionOf(PlayerState player)
+    {
+        if (player.IsBot || player.PlayerId == LocalPlayer.Id) return null;
+
+        long id = player.PlayerId;
+        string nickname = player.Nickname;
+        return () => ReportPopup.Request(id, string.IsNullOrEmpty(nickname) ? NameOf(id) : nickname);
+    }
+
     /// <summary>플레이어 이름과 초상화. 지정하지 않으면 "플레이어 N"과 기본 초상화를 씁니다.</summary>
     public void SetPlayerProfile(long playerId, string playerName, Sprite portrait = null)
     {
@@ -1048,6 +1058,7 @@ public class UIManager : MonoBehaviour
             long id = state.PlayerStates[i].PlayerId;
             if (view != null) view.SetProfile(NameOf(id), PortraitOf(id), i);
             if (view != null) view.SetTag(PlayerTagOf(state.PlayerStates[i]), state.PlayerStates[i].IsNewbie);
+            if (view != null) view.SetReport(ReportActionOf(state.PlayerStates[i]));
         }
         RefreshPlayerCards(animate: false);
 
@@ -1448,6 +1459,7 @@ public class UIManager : MonoBehaviour
                 FinalAsset = bankrupt ? -shortfall : TotalAssetOf(player.PlayerId, player.Money),
                 IsWinner = player == winner,
                 IsBankrupt = bankrupt,
+                OnReport = ReportActionOf(player),
             });
         }
 

@@ -1107,6 +1107,7 @@ public class LobbyManager : MonoBehaviour
                     IsHost = pHost,
                     IsBot = p.bot,
                     IsReady = pHost || p.ready || p.bot, // 봇은 항상 준비된 상태
+                    OnReport = p.bot || p.playerId == MyPlayerId ? (Action)null : () => ReportPopup.Request(p.playerId, p.nickname),
                 });
             }
 

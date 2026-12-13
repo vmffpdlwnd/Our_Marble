@@ -965,6 +965,22 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         return gameId;
     }
 
+    /// <summary>지금 방의 id. 방에 있지 않으면 null</summary>
+    public string CurrentRoomId => lastSnapshot?.roomId;
+
+    /// <summary>
+    /// 게임 번호 사람의 계정(PlayFab ID). 방장은 사람 기록을 바로 보고, 나머지는 방장이 나눠 준 기록을 읽는다. 모르면 null (v1.4.0 신고)
+    /// </summary>
+    public string AccountIdOf(long playerId)
+    {
+        if (host != null) return connection.Registry.AccountIdOf(playerId);
+        if (string.IsNullOrEmpty(lastRegistryJson)) return null;
+
+        var registry = new PlayerRegistry();
+        registry.Import(lastRegistryJson, null);
+        return registry.AccountIdOf(playerId);
+    }
+
     // 방장이 바뀌어도 새 방장이 사람 기록을 이어받을 수 있게, 기록이 바뀔 때마다 모두에게 나눠 준다.
     private void BroadcastRegistry()
     {
@@ -1505,8 +1521,12 @@ public class PhotonLobbyBridge : IHostRequestReceiver
 
         if (type == LobbyMessageType.ROOM_UPDATED)
         {
+            bool wasWaiting = lastSnapshot != null && lastSnapshot.status == RoomStatus.WAITING;
             try { lastSnapshot = JsonConvert.DeserializeObject<RoomUpdatedBroadcast>(json).room; }
             catch (Exception e) { Log("방 정보를 읽지 못했습니다: " + e.Message); }
+
+            // 새 게임이 시작되면 같은 사람을 다시 신고할 수 있다. 하던 게임에 이어 들어온 것은 새 게임이 아니다 (v1.4.0)
+            if (wasWaiting && lastSnapshot != null && lastSnapshot.status == RoomStatus.PLAYING) PlayerReport.ResetForNewGame();
 
             // 게임이 시작되면 이 방을 기억하고(끊겼다 돌아올 때 이어하기로 보인다), 게임이 끝나면 지운다
             if (lastSnapshot != null)

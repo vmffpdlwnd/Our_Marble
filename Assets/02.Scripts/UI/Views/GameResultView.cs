@@ -21,6 +21,7 @@ public class GameResultView : UIView
         public long FinalAsset;   // 파산이면 못 낸 금액만큼 음수 (금액을 모르면 0)
         public bool IsWinner;
         public bool IsBankrupt;
+        public Action OnReport;   // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
     }
 
     private static readonly Color WinBadgeBg = new Color32(255, 224, 138, 255);
@@ -44,6 +45,7 @@ public class GameResultView : UIView
         public TMP_Text rankText;
         public TMP_Text nicknameText;
         public TMP_Text assetText;
+        [NonSerialized] public Button reportButton; // 코드로 만든다
     }
 
     [SerializeField] private CardRefs[] cards = new CardRefs[4];
@@ -95,6 +97,7 @@ public class GameResultView : UIView
             if (!used) continue;
 
             var e = entries[i];
+            SetReportButton(refs, e.OnReport);
             Color playerColor = UIPalette.PlayerColor(e.ColorIndex);
 
             if (refs.background != null) refs.background.color = UIPalette.PlayerLightColor(e.ColorIndex);
@@ -127,6 +130,19 @@ public class GameResultView : UIView
         SetCountdown(0);
         SetOnClick(closeButton, () => { Close(); onClose?.Invoke(); });
         PlayEntrance(entries);
+    }
+
+    // 카드 맨 아래(자산 금액 밑)에 신고 버튼을 둔다 (v1.4.0)
+    private static void SetReportButton(CardRefs refs, Action onReport)
+    {
+        if (refs.root == null) return;
+        Button button = ReportPopup.SetButton(ref refs.reportButton, refs.root.transform, refs.resultBadge, refs.nicknameText, onReport);
+        if (button == null) return;
+
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+        rect.sizeDelta = new Vector2(96f, 30f);
+        rect.anchoredPosition = new Vector2(0f, 4f);
     }
 
     private TMP_Text closeLabel;

@@ -608,3 +608,21 @@ BBG치킨	BBG Chicken
 너무 빨리 보내서 {0}초 동안 보낼 수 없어요	Too fast. You can send again in {0}s
 로비 채팅에 연결되지 않았어요	Not connected to lobby chat
 다른 곳에서 같은 계정으로 로비 채팅에 들어가서 여기서는 껐어요	Lobby chat was opened elsewhere with this account, so it's off here
+
+# ── 신고 (v1.4.0, ReportPopup, PlayerReport) ──
+신고	Report
+신고하기	Report Player
+{0} 님을 신고해요	Reporting {0}
+결과 조작	Fake results
+비매너	Bad manners
+일부러 잠수	AFK on purpose
+부적절한 닉네임	Bad nickname
+기타	Other
+어떤 일이 있었는지 적어 주세요	Tell us what happened
+신고는 운영자만 볼 수 있어요	Only the operator can see your report
+신고 항목을 골라 주세요	Please choose a reason
+신고를 보냈어요. 운영자가 확인할게요	Report sent. We will review it
+오늘은 더 신고할 수 없어요 (하루 5번)	No more reports today (5 per day)
+신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요	Couldn't send the report. Try again soon
+이미 신고한 플레이어예요	You already reported this player
+이 플레이어는 지금 신고할 수 없어요	You can't report this player right now
