@@ -626,3 +626,15 @@ BBG치킨	BBG Chicken
 신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요	Couldn't send the report. Try again soon
 이미 신고한 플레이어예요	You already reported this player
 이 플레이어는 지금 신고할 수 없어요	You can't report this player right now
+
+# ── 문의하기, 계정 번호 복사, 구버전 안내 (v1.4.0) ──
+도움	Help
+문의하기	Contact us
+계정 번호 복사	Copy ID
+내 계정 번호 복사	Copy my account ID
+계정 번호를 복사했어요	Account ID copied
+계정 번호를 아직 받지 못했어요. 잠시 후 다시 눌러 주세요	Account ID not ready yet. Try again soon
+복사하지 못했어요. 계정 번호: {0}	Couldn't copy. Account ID: {0}
+업데이트가 필요해요	Update required
+받으러 가기	Get update
+itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Install with the itch.io app to get automatic updates

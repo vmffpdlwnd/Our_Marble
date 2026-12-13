@@ -376,6 +376,7 @@ public class LobbyManager : MonoBehaviour
         refreshButton = Get<Button>(lobby, "RoomListPanel/RefreshButton");
         connectionDot = Get<Image>(lobby, "Header/Brand/ConnectionChip/Dot");
         connectionText = Get<TMP_Text>(lobby, "Header/Brand/ConnectionChip/ConnectionText");
+        BindUpdateNotice();
         listGroup = UIFx.EnsureGroup(lobby.Find("RoomListPanel").gameObject);
         sideGroup = UIFx.EnsureGroup(lobby.Find("SidePanel").gameObject);
         emptyState = lobby.Find("RoomListPanel/EmptyState").gameObject;
@@ -542,6 +543,7 @@ public class LobbyManager : MonoBehaviour
 
         UpdateRefreshButton();
         PollConnection();
+        PollUpdateNotice();
         PollRecord();
         PollResultHold();
 
@@ -863,6 +865,37 @@ public class LobbyManager : MonoBehaviour
             default: return "오프라인 (혼자 하기)";
         }
     }
+
+    // ───────────── 구버전 안내 창 (v1.4.0) ─────────────
+
+    private static bool updateNoticeShown; // 켜 둔 동안 한 번만 스스로 띄운다. 로비에 돌아올 때마다 뜨지 않게 static
+
+    // 닫은 뒤에도 다시 볼 수 있게, 연결 표시를 누르면 안내 창을 연다
+    private void BindUpdateNotice()
+    {
+        if (connectionText == null) return;
+        var chip = connectionText.transform.parent.gameObject;
+        var button = chip.GetComponent<Button>();
+        if (button == null) button = chip.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        var background = chip.GetComponent<Graphic>();
+        if (background != null) background.raycastTarget = true; // 씬에서는 꺼져 있어서, 켜야 눌린다
+        button.onClick.AddListener(() => { if (IsOutdated()) ShowUpdateNotice(); });
+    }
+
+    private static bool IsOutdated() =>
+        PhotonConnection.Instance != null && PhotonConnection.Instance.Blocked.Block == MaintenanceBlock.Outdated;
+
+    // 구버전은 로비에 연결할 때뿐 아니라 로비와 대기방에서 다시 읽을 때도 알 수 있어서 매 프레임 본다
+    private void PollUpdateNotice()
+    {
+        if (updateNoticeShown || connectionText == null || !IsOutdated()) return;
+        updateNoticeShown = true;
+        ShowUpdateNotice();
+    }
+
+    private void ShowUpdateNotice() =>
+        UpdatePopup.Show(refreshButton != null ? refreshButton.image : null, connectionText);
 
     // 설정창에서 언어를 바꿨을 때: 코드가 직접 만든 글자를 다시 그린다. (씬에 적힌 글자는 LocalizedText가 알아서 바꾼다)
     private void OnLanguageChanged()
