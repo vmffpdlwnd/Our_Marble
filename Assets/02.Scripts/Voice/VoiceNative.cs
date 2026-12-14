@@ -29,6 +29,22 @@ public class VoiceNative : MonoBehaviour
         public readonly List<string> Outgoing = new List<string>(); // 내 설명보다 먼저 만들어진 ice
     }
 
+#if UNITY_EDITOR
+    // 중계(TURN)가 되는지 시험하는 메뉴. 켜면 에디터는 직접 연결을 쓰지 않는다. 음성에 참여하기 전에 켠다
+    private const string RelayMenu = "Tools/음성 중계(TURN)만 쓰기";
+    private const string RelayOnlyKey = "Voice.RelayOnly";
+
+    [UnityEditor.MenuItem(RelayMenu)]
+    private static void ToggleRelayOnly() => UnityEditor.EditorPrefs.SetBool(RelayOnlyKey, !UnityEditor.EditorPrefs.GetBool(RelayOnlyKey));
+
+    [UnityEditor.MenuItem(RelayMenu, true)]
+    private static bool CheckRelayOnly()
+    {
+        UnityEditor.Menu.SetChecked(RelayMenu, UnityEditor.EditorPrefs.GetBool(RelayOnlyKey));
+        return true;
+    }
+#endif
+
     private static VoiceNative instance;
 
     private readonly Dictionary<int, Link> links = new Dictionary<int, Link>();
@@ -241,12 +257,16 @@ public class VoiceNative : MonoBehaviour
         CloseLink(peer);
 
         var config = new RTCConfiguration { iceServers = iceServers };
+#if UNITY_EDITOR
+        if (UnityEditor.EditorPrefs.GetBool(RelayOnlyKey)) config.iceTransportPolicy = RTCIceTransportPolicy.Relay;
+#endif
         var link = new Link { Connection = new RTCPeerConnection(ref config), Muted = muted };
         links[peer] = link;
 
         link.Connection.OnIceCandidate = candidate =>
         {
             if (!IsCurrent(peer, link)) return;
+            if (candidate.Candidate.Contains(" typ relay")) Debug.Log("[Voice] 중계 후보를 만들었습니다");
             string json = JsonConvert.SerializeObject(new { candidate = candidate.Candidate, sdpMid = candidate.SdpMid, sdpMLineIndex = candidate.SdpMLineIndex });
             if (link.DescriptionSent) Push(peer, "ice", json);
             else link.Outgoing.Add(json); // 상대가 내 설명보다 ice를 먼저 받으면 버리게 된다

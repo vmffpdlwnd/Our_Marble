@@ -18,8 +18,6 @@ using UnityEngine;
 /// </summary>
 public class VoiceChat : MonoBehaviour
 {
-    // 직접 연결할 주소를 알아내는 서버. 직접 연결이 막히는 네트워크를 위한 중계(TURN)는 다음 단계에서 더한다
-    private const string IceServers = "[{\"urls\":\"stun:stun.cloudflare.com:3478\"}]";
     private const string NotifyName = "VOICE";
     private const int Everyone = 0;
 
@@ -57,12 +55,13 @@ public class VoiceChat : MonoBehaviour
     private PhotonMessenger listening;
     private string joinedRoom;
     private bool helloSent;
+    private int joinAttempt; // 참여할 때마다 늘린다. 중계 정보를 기다리는 동안 나갔으면 버린다
 
     public bool Joined { get; private set; }
     public bool MicOn { get; private set; } = true;
     public IReadOnlyCollection<Peer> Peers => peers.Values;
 
-    /// <summary>마이크 허용을 기다리는 중인지</summary>
+    /// <summary>참여를 준비하는 중인지 (중계 정보를 받고 마이크 허용을 기다린다)</summary>
     public bool Starting => Joined && !helloSent;
 
     /// <summary>지금 음성을 쓸 수 있는지. (웹이나 Windows이고 온라인 방 안)</summary>
@@ -92,8 +91,17 @@ public class VoiceChat : MonoBehaviour
         helloSent = false;
         MicOn = true;
         joinedRoom = connection.RoomCode;
-        VoiceRtc.Start(IceServers); // 마이크가 허용되면 Update에서 hello를 보낸다
+        StartRtc(++joinAttempt);
         Changed?.Invoke();
+    }
+
+    // 서버 목록(직접 연결, 중계)을 받은 뒤 마이크를 잡는다. 마이크가 허용되면 Update에서 hello를 보낸다
+    private async void StartRtc(int attempt)
+    {
+        string iceServers = await VoiceIce.GetAsync();
+        if (this == null || !Joined || attempt != joinAttempt) return;
+        VoiceRtc.Start(iceServers);
+        if (!MicOn) VoiceRtc.SetMic(false); // 기다리는 동안 마이크를 껐으면 그대로
     }
 
     public void Leave()
