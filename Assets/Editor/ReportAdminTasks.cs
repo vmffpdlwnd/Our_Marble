@@ -46,6 +46,7 @@ public static class ReportAdminTasks
     public class Report
     {
         public DateTime? TimeUtc;
+        public string TimeText = ""; // 시간을 날짜로 읽지 못했을 때 화면에 대신 보이는 원래 글
         public string ReporteeId = "", ReporterId = "", Comment = "";
         public string Category = "", Detail = "", Nickname = "", RoomId = "";
 
@@ -228,6 +229,11 @@ public static class ReportAdminTasks
 
                 // "시간" 열은 안내한 조회문에서 9시간을 더해 한국 시간으로 만든 것이다
                 report.TimeUtc = header[time].Trim() == "시간" ? parsed.AddHours(-9) : parsed;
+            }
+            else
+            {
+                // 읽지 못한 형식이어도 "-"로 두지 않고 원래 글(없으면 보고서 날짜)을 보여 준다
+                report.TimeText = Cell(time).Length > 0 ? Cell(time) : day.HasValue ? $"{day.Value:MM/dd} (UTC)" : "";
             }
 
             SplitComment(report);

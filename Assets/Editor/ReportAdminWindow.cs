@@ -183,7 +183,7 @@ public class ReportAdminWindow : EditorWindow
                 GUI.Label(new Rect(x, row.y, width, row.height), text);
                 x += width + 4f;
             }
-            Cell(report.TimeUtc?.ToLocalTime().ToString("MM/dd HH:mm") ?? "-", TimeWidth);
+            Cell(report.TimeUtc?.ToLocalTime().ToString("MM/dd HH:mm") ?? (report.TimeText.Length > 0 ? report.TimeText : "-"), TimeWidth);
             Cell(report.Nickname.Length > 0 ? report.Nickname : report.ReporteeId, NameWidth);
             Cell(report.Category, CategoryWidth);
             Cell(report.Detail.Replace('\n', ' '), Mathf.Max(60f, row.xMax - x - CountWidth - HandledWidth - 8f));
