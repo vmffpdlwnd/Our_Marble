@@ -643,3 +643,24 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 신고가 확인돼 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요	Online play is restricted until {0} after a report was confirmed. Only solo play is available. If this is a mistake, let us know on the itch.io board
 신고가 확인돼 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요	Online play is restricted until {0} after a report was confirmed. You can't start a game
 신고가 확인돼 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요	You can't create a room for {0} min after a report was confirmed. You can still join other rooms
+
+# ── 음성 채팅 (v1.4.1) ──
+음성	Voice
+음성 켜짐	Voice on
+마이크 꺼짐	Mic off
+음성 채팅	Voice chat
+참여하면 같은 방에서 음성에 참여한 사람과 이야기해요	Join to talk with others in this room who joined voice
+마이크를 허용해 주세요	Please allow the microphone
+아직 음성에 참여한 다른 사람이 없어요	No one else has joined voice yet
+마이크가 켜져 있어요	Your mic is on
+마이크가 꺼져 있어요	Your mic is off
+음성 참여	Join voice
+음성 나가기	Leave voice
+마이크 끄기	Mic off
+마이크 켜기	Mic on
+음소거	Mute
+음소거 해제	Unmute
+연결됨	Connected
+연결 중	Connecting
+연결 안 됨	No connection
+마이크를 쓸 수 없어요. 브라우저에서 허용하거나 새 창에서 열어 주세요	Can't use the microphone. Allow it in your browser or open the game in a new window

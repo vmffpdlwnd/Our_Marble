@@ -264,6 +264,7 @@ public class RoomSetupView : UIView
         onCodeClick = onClick;
         codeChipLabel.text = Loc.T("방 코드  {0}  (눌러서 복사)", code);
         codeChip.gameObject.SetActive(true);
+        EnsureVoiceButton();
     }
 
     private bool EnsureCodeChip()
@@ -297,6 +298,26 @@ public class RoomSetupView : UIView
         codeChipLabel.fontSizeMax = 22f;
         codeChipLabel.fontSizeMin = 16f;
         return true;
+    }
+
+    // ───────────── 음성 버튼 (v1.4.1) ─────────────
+    // 방 코드 칩 왼쪽에 둔다. 방 코드가 있는 온라인 방에서만 만들고, 음성을 쓸 수 없으면 버튼이 스스로 숨는다.
+
+    private const float VoiceButtonWidth = 150f;
+    private Button voiceButton;
+
+    private void EnsureVoiceButton()
+    {
+        if (voiceButton != null) return;
+        Transform window = transform.Find("RoomSetupPopup/Window");
+        if (window == null) return;
+
+        voiceButton = VoicePanel.CreateOpenButton(window, cancelButton.targetGraphic as Image, cancelButton.GetComponentInChildren<TMP_Text>(true));
+        var rect = (RectTransform)voiceButton.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+        var chip = (RectTransform)codeChip.transform;
+        rect.anchoredPosition = chip.anchoredPosition + new Vector2(-chip.sizeDelta.x - SettingsButtonGap, 0f);
+        rect.sizeDelta = new Vector2(VoiceButtonWidth, SettingsButtonSize);
     }
 
     // ───────────── 설정 버튼 (v1.3) ─────────────
