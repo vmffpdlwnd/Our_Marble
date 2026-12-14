@@ -439,25 +439,36 @@ public class PhotonLobbyBridge : IHostRequestReceiver
     private static string BlockName(MaintenanceCheck check) =>
         check.Block == MaintenanceBlock.Outdated ? "구버전" : check.Block == MaintenanceBlock.Banned ? "온라인 차단" : "서버 점검";
 
+    // 신고를 보고 운영자가 건 제재인지. 맞대조(다른 결과를 보고)와 이유가 달라 안내 글을 나눈다
+    private static bool IsReportSanction(SanctionState sanction) => sanction.Reason == SanctionRules.ReportReason;
+
+    private static bool IsReportBan() => PhotonConnection.Instance != null && IsReportSanction(PhotonConnection.Instance.Sanction);
+
     // 온라인 차단(4~7단계)으로 혼자 하기가 될 때. 이유, 끝나는 시각, 이의 제기 길을 같이 알린다
     private static string BannedMessage(MaintenanceCheck check)
     {
         string until = check.EndTime.HasValue ? check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm") : "?";
-        return Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요", until);
+        return IsReportBan()
+            ? Loc.T("신고가 확인돼 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요", until)
+            : Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요", until);
     }
 
     // 대기방에 있는 동안 온라인 차단이 걸렸을 때. 방은 그대로 두고 알리기만 한다 (점검과 같다)
     private static string BannedRoomMessage(MaintenanceCheck check)
     {
         string until = check.EndTime.HasValue ? check.EndTime.Value.ToLocalTime().ToString("MM/dd HH:mm") : "?";
-        return Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요", until);
+        return IsReportBan()
+            ? Loc.T("신고가 확인돼 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요", until)
+            : Loc.T("다른 결과를 보고해서 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요", until);
     }
 
     // 방 생성 불가(0~3단계)로 방 만들기를 막을 때. 남은 시간과 다른 사람의 방에는 들어갈 수 있다는 것을 알린다
     private static string RoomBanMessage(SanctionState sanction)
     {
         int minutes = SanctionRules.RemainingMinutes(sanction, DateTimeOffset.UtcNow);
-        return Loc.T("다른 결과를 보고해서 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요", minutes);
+        return IsReportSanction(sanction)
+            ? Loc.T("신고가 확인돼 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요", minutes)
+            : Loc.T("다른 결과를 보고해서 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요", minutes);
     }
 
     private void OnSessionsChanged()
