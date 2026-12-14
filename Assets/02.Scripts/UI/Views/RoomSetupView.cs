@@ -235,7 +235,9 @@ public class RoomSetupView : UIView
     private void OnEnable()
     {
         ChatService.Room.MessageReceived += OnChatMessage;
-        RebuildChatLog(); // 닫혀 있던 동안 온 메시지까지 다시 그린다
+        // 닫혀 있던 동안 온 메시지까지 다시 그린다. 채팅 탭이 닫혀 있으면 탭을 열 때 그린다
+        chatLogDirty = true;
+        if (chatTabOpen) RebuildChatLog();
     }
 
     private void OnDisable()
@@ -826,6 +828,9 @@ public class RoomSetupView : UIView
 
     private bool chatTabOpen;
 
+    // 채팅 탭이 닫혀 있는 동안 온 글은 줄을 만들지 않고 이 표시만 켜 둔다. 줄은 탭을 열 때 한꺼번에 그린다
+    private bool chatLogDirty;
+
     private void InitChat()
     {
         if (chatLineTemplate != null) chatLineTemplate.gameObject.SetActive(false);
@@ -871,6 +876,7 @@ public class RoomSetupView : UIView
         if (chat)
         {
             SetActive(chatTabDot, false);
+            if (chatLogDirty) RebuildChatLog();
             ScrollChatToEnd();
         }
         RefreshAll();
@@ -899,14 +905,21 @@ public class RoomSetupView : UIView
 
     private void OnChatMessage(ChatMessage message)
     {
-        AddChatLine(message);
+        // 닫힌 탭 안의 글자(TMP)는 크기를 잴 수 없어, 줄을 먼저 만들다 오류가 나면 점까지 켜지지 않았다.
+        // 그래서 닫혀 있을 때는 줄을 만들지 않고 점부터 켠다 (InGameChatView와 같은 방식)
+        if (chatTabOpen) AddChatLine(message);
+        else
+        {
+            chatLogDirty = true;
+            if (!message.IsLocal) SetActive(chatTabDot, true);
+        }
         ShowBubble(message);
-        if (!chatTabOpen && !message.IsLocal) SetActive(chatTabDot, true);
     }
 
     private void RebuildChatLog()
     {
         if (chatContent == null || chatLineTemplate == null) return;
+        chatLogDirty = false;
         for (int i = chatContent.childCount - 1; i >= 0; i--)
         {
             var child = chatContent.GetChild(i);
