@@ -33,7 +33,7 @@ public class VoiceChat : MonoBehaviour
         public string data;
     }
 
-    private class BrowserItem
+    private class RtcItem
     {
         public int peer;
         public string kind;
@@ -65,7 +65,7 @@ public class VoiceChat : MonoBehaviour
     /// <summary>마이크 허용을 기다리는 중인지</summary>
     public bool Starting => Joined && !helloSent;
 
-    /// <summary>지금 음성을 쓸 수 있는지. (웹이고 온라인 방 안)</summary>
+    /// <summary>지금 음성을 쓸 수 있는지. (웹이나 Windows이고 온라인 방 안)</summary>
     public bool Available => VoiceRtc.Supported && connection != null && connection.IsInSession;
 
     /// <summary>참여, 마이크, 상대의 상태가 바뀔 때</summary>
@@ -154,7 +154,7 @@ public class VoiceChat : MonoBehaviour
             return;
         }
 
-        ReadBrowser();
+        ReadRtc();
         DropGone();
     }
 
@@ -169,16 +169,17 @@ public class VoiceChat : MonoBehaviour
         listening.NotifyReceived += OnNotify;
     }
 
-    // 브라우저가 만든 연결 정보는 상대에게 보내고, 연결 상태는 기억한다
-    private void ReadBrowser()
+    // 소리 쪽(VoiceRtc)이 만든 연결 정보는 상대에게 보내고, 연결 상태는 기억한다
+    private void ReadRtc()
     {
         string text;
         while ((text = VoiceRtc.Next()) != null)
         {
-            BrowserItem item = JsonConvert.DeserializeObject<BrowserItem>(text);
+            RtcItem item = JsonConvert.DeserializeObject<RtcItem>(text);
             if (item.kind == "state")
             {
                 if (peers.TryGetValue(item.peer, out Peer peer)) peer.State = item.data;
+                Debug.Log($"[Voice] {item.peer}번: {item.data}");
                 Changed?.Invoke();
             }
             else

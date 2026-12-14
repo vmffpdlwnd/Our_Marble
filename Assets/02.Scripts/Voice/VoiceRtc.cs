@@ -6,7 +6,8 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// 음성의 소리 쪽 (v1.4.1 2번). 마이크를 잡고 상대마다 WebRTC로 연결하는 일을 맡는다. 누구와 언제 연결할지는 VoiceChat이 정한다.
 /// - 웹(WebGL): 브라우저의 WebRTC (Assets/Plugins/WebGL/VoiceChat.jslib)
-/// - Windows와 에디터: 아직 없다. Supported가 false라 음성 버튼이 보이지 않는다. (웹 먼저)
+/// - Windows(.exe와 에디터): Unity의 WebRTC 패키지 (VoiceNative). 에디터는 빌드 대상이 Windows일 때만 된다
+/// - 그 밖: 없다. Supported가 false라 음성 버튼이 보이지 않는다.
 /// </summary>
 public static class VoiceRtc
 {
@@ -34,6 +35,18 @@ public static class VoiceRtc
     public static void Close(int peer) => VoiceWeb_Close(peer);
     public static string Next() => VoiceWeb_Next();
     public static void Stop() => VoiceWeb_Stop();
+#elif UNITY_STANDALONE_WIN
+    public const bool Supported = true;
+
+    public static State Current => VoiceNative.Current;
+    public static void Start(string iceServersJson) => VoiceNative.Begin(iceServersJson);
+    public static void SetMic(bool on) => VoiceNative.SetMic(on);
+    public static void Offer(int peer) => VoiceNative.Offer(peer);
+    public static void Signal(int peer, string kind, string data) => VoiceNative.Signal(peer, kind, data);
+    public static void Mute(int peer, bool muted) => VoiceNative.Mute(peer, muted);
+    public static void Close(int peer) => VoiceNative.Close(peer);
+    public static string Next() => VoiceNative.Next();
+    public static void Stop() => VoiceNative.End();
 #else
     public static readonly bool Supported = false;
 

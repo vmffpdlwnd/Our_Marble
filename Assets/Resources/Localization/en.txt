@@ -651,6 +651,7 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 음성 채팅	Voice chat
 참여하면 같은 방에서 음성에 참여한 사람과 이야기해요	Join to talk with others in this room who joined voice
 마이크를 허용해 주세요	Please allow the microphone
+마이크를 준비하고 있어요	Getting the microphone ready
 아직 음성에 참여한 다른 사람이 없어요	No one else has joined voice yet
 마이크가 켜져 있어요	Your mic is on
 마이크가 꺼져 있어요	Your mic is off
@@ -664,3 +665,4 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 연결 중	Connecting
 연결 안 됨	No connection
 마이크를 쓸 수 없어요. 브라우저에서 허용하거나 새 창에서 열어 주세요	Can't use the microphone. Allow it in your browser or open the game in a new window
+마이크를 쓸 수 없어요. 마이크 연결과 Windows 마이크 권한을 확인해 주세요	Can't use the microphone. Check the connection and Windows microphone permission

@@ -6,13 +6,21 @@ using UnityEngine.UI;
 /// <summary>
 /// 음성 버튼과 음성 창 (v1.4.1 2번). 씬과 프리팹을 고치지 않고 코드로 만든다. 만드는 도우미는 ReportPopup의 것을 같이 쓴다.
 /// - 음성 버튼: 대기방 제목 줄(RoomSetupView)과 게임 화면의 채팅 버튼 옆(InGameChatView). 누르면 창이 열린다.
-///   음성을 쓸 수 없을 때(Windows, 혼자 하기)는 보이지 않는다.
+///   음성을 쓸 수 없을 때(혼자 하기 등)는 보이지 않는다.
 /// - 음성 창: 참여와 나가기, 마이크 켜고 끄기, 사람마다 음소거. 씬이 바뀌어도 남는다.
 /// </summary>
 public class VoicePanel : MonoBehaviour
 {
     private const int SortingOrder = 130; // 설정(125)보다 위, 신고(150)보다 아래
     private const int Rows = 3;           // 나를 뺀 최대 인원
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    private const string StartingMessage = "마이크를 허용해 주세요";
+    private const string NoMicrophoneMessage = "마이크를 쓸 수 없어요. 브라우저에서 허용하거나 새 창에서 열어 주세요";
+#else
+    private const string StartingMessage = "마이크를 준비하고 있어요";
+    private const string NoMicrophoneMessage = "마이크를 쓸 수 없어요. 마이크 연결과 Windows 마이크 권한을 확인해 주세요";
+#endif
 
     private static VoicePanel instance;
 
@@ -153,7 +161,7 @@ public class VoicePanel : MonoBehaviour
     private static void OnMicrophoneFailed()
     {
         ToastView toast = FindAnyObjectByType<ToastView>(FindObjectsInactive.Include);
-        if (toast != null) toast.Show("마이크를 쓸 수 없어요. 브라우저에서 허용하거나 새 창에서 열어 주세요");
+        if (toast != null) toast.Show(NoMicrophoneMessage);
     }
 
     // ───────────── 창 만들기 ─────────────
@@ -236,7 +244,7 @@ public class VoicePanel : MonoBehaviour
         VoiceChat voice = VoiceChat.Instance;
 
         string message = !voice.Joined ? "참여하면 같은 방에서 음성에 참여한 사람과 이야기해요"
-            : voice.Starting ? "마이크를 허용해 주세요"
+            : voice.Starting ? StartingMessage
             : voice.Peers.Count == 0 ? "아직 음성에 참여한 다른 사람이 없어요"
             : voice.MicOn ? "마이크가 켜져 있어요" : "마이크가 꺼져 있어요";
         Loc.Bind(status, message);
