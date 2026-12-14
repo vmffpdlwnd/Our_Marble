@@ -25,6 +25,7 @@ public class PhotonMessenger
     // 메시지가 속한 영역. 받는 쪽이 어느 쪽 코드로 넘길지 정한다.
     public const int DomainLobby = 0;
     public const int DomainGame = 1;
+    public const int DomainVoice = 2; // 음성 연결 정보 (v1.4.1). VoiceChat이 쓴다
     public const int DomainTest = 99;
 
     // 연결 확인(핑/퐁)용. 메신저가 안에서 처리하고 밖으로 알리지 않는다.

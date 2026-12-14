@@ -174,6 +174,7 @@ public class InGameChatView : MonoBehaviour
         if (closeButton != null) closeButton.onClick.AddListener(() => SetOpen(false));
         StyleChatButton();
         StyleDot();
+        CreateVoiceButton();
         bound = true;
     }
 
@@ -237,6 +238,14 @@ public class InGameChatView : MonoBehaviour
         image.preserveAspect = true;
         image.color = UIPalette.Red;
         image.raycastTarget = false; // 점이 버튼 클릭을 가로채지 않게
+    }
+
+    // 음성 버튼을 채팅 버튼 옆에 둔다 (v1.4.1). 음성을 쓸 수 없으면 버튼이 스스로 숨는다
+    private void CreateVoiceButton()
+    {
+        if (chatButton == null || sendButton == null) return;
+        VoicePanel.CreateOpenButton(chatButton.transform.parent, sendButton.GetComponent<Image>(),
+            sendButton.GetComponentInChildren<TMP_Text>(true), (RectTransform)chatButton.transform);
     }
 
     private T Find<T>(string path) where T : Component

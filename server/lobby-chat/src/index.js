@@ -18,6 +18,10 @@
 //     { "t": "chat", "pid": "...", "name": "철수", "text": "...", "time": 1765262400000, "mine": true }
 //     { "t": "error", "code": "rate" | "muted" | "auth", "wait": 3000 }
 //   끊는 코드: 4001 다른 곳에서 같은 계정으로 접속, 4003 계정 확인 실패, 4004 온라인 차단, 4008 계정 확인 시간 초과
+//
+// 음성 중계 (v1.4.1 2번): POST /turn (헤더 X-Authorization: PlayFab 세션 티켓)
+//   { "iceServers": [ ... ] }  Cloudflare TURN의 잠깐 쓰는 접속 정보. TURN 키는 Worker의 비밀 값(TURN_KEY_ID, TURN_KEY_API_TOKEN)
+//   401 계정 확인 실패, 403 온라인 차단, 429 너무 자주, 503 키 없음이나 발급 실패
 
 import { DurableObject } from "cloudflare:workers";
 import { maskBadWords } from "./filter.js";
@@ -35,9 +39,20 @@ const MUTE_MS = 30_000;
 // 온라인 차단 단계 (클라이언트 SanctionRules.FirstOnlineBanLevel과 같다)
 const FIRST_ONLINE_BAN_LEVEL = 4;
 
+// 음성 중계 접속 정보의 유효 시간(초). 한 판보다 넉넉하게. 클라이언트는 1시간만 다시 쓴다 (VoiceIce)
+const TURN_TTL_SECONDS = 4 * 60 * 60;
+// 웹 빌드(itch.io)는 다른 주소에서 부르므로 허용한다. 계정 확인은 쿠키가 아니라 헤더의 티켓으로 한다
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-Authorization",
+  "Access-Control-Max-Age": "86400",
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/turn") return handleTurn(request, env);
     if (url.pathname !== "/lobby") return new Response("Not found", { status: 404 });
 
     // WebSocket이 아닌 요청은 채팅방(요청마다 비용이 드는 Durable Object)에 넘기기 전에 돌려보낸다
@@ -125,7 +140,7 @@ export class LobbyChatRoom extends DurableObject {
       return closeSafely(ws, 4003, "auth failed");
     }
 
-    const account = await this.verify(ticket, state.local);
+    const account = await verifyAccount(this.env, ticket, state.local);
     if (account == null) return closeSafely(ws, 4003, "auth failed");
     if (account.banned) return closeSafely(ws, 4004, "banned");
 
@@ -160,28 +175,6 @@ export class LobbyChatRoom extends DurableObject {
       .filter(p => p.state.pid);
     const message = { t: "count", lobby: people.filter(p => p.state.lobby).length, online: people.length };
     for (const p of people) sendSafely(p.ws, message);
-  }
-
-  /**
-   * 세션 티켓으로 PlayFab에 계정을 묻는다. 닉네임을 클라이언트가 보낸 값이 아니라 서버가 받은 값으로 쓰려고(사칭 방지).
-   * Client API를 티켓으로 부르므로 Secret Key가 필요 없다.
-   * 돌려주는 값: { pid, name, banned } 또는 확인 실패면 null
-   */
-  async verify(ticket, local) {
-    // 내 PC에서 wrangler dev로 시험할 때만, 티켓 자리에 닉네임을 넣으면 그 이름으로 들어간다 (.dev.vars의 DEV_SKIP_AUTH)
-    if (local && this.env.DEV_SKIP_AUTH === "1") {
-      const name = ticket.slice(0, 16);
-      return { pid: "dev-" + name, name, banned: false };
-    }
-
-    const info = await callPlayFab(this.env, "Client/GetAccountInfo", ticket, {});
-    const pid = info?.AccountInfo?.PlayFabId;
-    if (!pid) return null;
-    const name = extractNickname(info.AccountInfo.TitleInfo?.DisplayName ?? "");
-
-    // 온라인 차단(4~7단계) 중이면 받지 않는다. 읽지 못하거나 값이 깨졌으면 제재가 없는 것으로 본다(클라이언트 SanctionRules와 같다)
-    const data = await callPlayFab(this.env, "Client/GetUserReadOnlyData", ticket, { Keys: ["Sanction"] });
-    return { pid, name, banned: isOnlineBanned(data?.Data?.Sanction?.Value) };
   }
 
   // ───────────── 채팅 ─────────────
@@ -221,6 +214,75 @@ export class LobbyChatRoom extends DurableObject {
 }
 
 // ───────────── 도우미 ─────────────
+
+/** 음성 중계 접속 정보를 발급한다. 로그인한(차단되지 않은) 계정에게만 준다. */
+async function handleTurn(request, env) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (request.method !== "POST") return reply(405, { error: "method" });
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return reply(503, { error: "not configured" });
+
+  const ticket = request.headers.get("X-Authorization");
+  if (!ticket || ticket.length > 1024) return reply(401, { error: "auth" });
+  const account = await verifyAccount(env, ticket, isLocalRequest(request));
+  if (account == null) return reply(401, { error: "auth" });
+  if (account.banned) return reply(403, { error: "banned" });
+
+  // 한 계정이 계속 받아 가지 못하게 막는다 (중계는 쓴 만큼 계산된다)
+  if (env.TURN_LIMIT && !(await env.TURN_LIMIT.limit({ key: account.pid })).success) return reply(429, { error: "rate" });
+
+  try {
+    const res = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${env.TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ttl: TURN_TTL_SECONDS }),
+    });
+    const servers = res.ok ? (await res.json())?.iceServers : null;
+    if (!Array.isArray(servers)) {
+      console.log("TURN 발급 실패", res.status);
+      return reply(503, { error: "turn" });
+    }
+    return reply(200, { iceServers: withoutBlockedPort(servers) });
+  } catch (error) {
+    console.log("TURN 발급 실패", String(error));
+    return reply(503, { error: "turn" });
+  }
+}
+
+/** 브라우저는 53번 포트를 막아서 그 주소를 뺀다. (남겨 두면 연결이 늦어진다) */
+function withoutBlockedPort(servers) {
+  return servers
+    .map(server => ({ ...server, urls: [].concat(server.urls).filter(url => !/:53(\?|$)/.test(url)) }))
+    .filter(server => server.urls.length > 0);
+}
+
+function reply(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * 세션 티켓으로 PlayFab에 계정을 묻는다. 닉네임을 클라이언트가 보낸 값이 아니라 서버가 받은 값으로 쓰려고(사칭 방지).
+ * Client API를 티켓으로 부르므로 Secret Key가 필요 없다.
+ * 돌려주는 값: { pid, name, banned } 또는 확인 실패면 null
+ */
+async function verifyAccount(env, ticket, local) {
+  // 내 PC에서 wrangler dev로 시험할 때만, 티켓 자리에 닉네임을 넣으면 그 이름으로 들어간다 (.dev.vars의 DEV_SKIP_AUTH)
+  if (local && env.DEV_SKIP_AUTH === "1") {
+    const name = ticket.slice(0, 16);
+    return { pid: "dev-" + name, name, banned: false };
+  }
+
+  const info = await callPlayFab(env, "Client/GetAccountInfo", ticket, {});
+  const pid = info?.AccountInfo?.PlayFabId;
+  if (!pid) return null;
+  const name = extractNickname(info.AccountInfo.TitleInfo?.DisplayName ?? "");
+
+  // 온라인 차단(4~7단계) 중이면 받지 않는다. 읽지 못하거나 값이 깨졌으면 제재가 없는 것으로 본다(클라이언트 SanctionRules와 같다)
+  const data = await callPlayFab(env, "Client/GetUserReadOnlyData", ticket, { Keys: ["Sanction"] });
+  return { pid, name, banned: isOnlineBanned(data?.Data?.Sanction?.Value) };
+}
 
 /** PlayFab Client API를 세션 티켓으로 부른다. 실패하면 null. */
 async function callPlayFab(env, path, ticket, body) {
