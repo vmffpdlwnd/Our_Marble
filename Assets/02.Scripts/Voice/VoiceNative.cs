@@ -134,6 +134,7 @@ public class VoiceNative : MonoBehaviour
 
         mic = CreateSource("Mic");
         mic.clip = clip;
+        mic.gameObject.AddComponent<VoiceMicGain>(); // 보내는 필터(AudioStreamTrack)보다 먼저 붙여야 키운 소리가 나간다
         startedAt = Time.unscaledTime;
         state = VoiceRtc.State.Starting;
     }
