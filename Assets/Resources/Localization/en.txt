@@ -638,3 +638,8 @@ BBG치킨	BBG Chicken
 업데이트가 필요해요	Update required
 받으러 가기	Get update
 itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Install with the itch.io app to get automatic updates
+
+# ── 신고로 건 제재 안내 (v1.4.1) ──
+신고가 확인돼 {0}까지 온라인이 제한돼 혼자 하기만 할 수 있어요. 억울하면 itch.io 게시판에 알려 주세요	Online play is restricted until {0} after a report was confirmed. Only solo play is available. If this is a mistake, let us know on the itch.io board
+신고가 확인돼 {0}까지 온라인이 제한됐어요. 게임을 시작할 수 없어요	Online play is restricted until {0} after a report was confirmed. You can't start a game
+신고가 확인돼 {0}분 동안 방을 만들 수 없어요. 다른 사람의 방에는 들어갈 수 있어요	You can't create a room for {0} min after a report was confirmed. You can still join other rooms
