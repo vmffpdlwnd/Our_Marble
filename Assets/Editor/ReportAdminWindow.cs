@@ -110,10 +110,11 @@ public class ReportAdminWindow : EditorWindow
 
     private async Task LoadAsync()
     {
-        var (loaded, missing) = await ReportAdminTasks.LoadReportsAsync(DayValues[dayIndex], text => { status = text; Repaint(); });
+        var (loaded, skipped, reasons) = await ReportAdminTasks.LoadReportsAsync(DayValues[dayIndex], text => { status = text; Repaint(); });
         SetReports(loaded);
-        status = $"신고 {loaded.Count}건 (보고서가 없는 날 {missing}일)";
-        if (missing == DayValues[dayIndex]) status += "\n모든 날에 보고서가 없어요. Game Manager의 Reports에 있는 이름과 같은지 확인해 주세요.";
+        status = $"신고 {loaded.Count}건";
+        if (skipped > 0) status += $" (건너뛴 날 {skipped}일: {reasons})";
+        if (skipped == DayValues[dayIndex]) status += "\n읽을 수 있는 보고서가 없어요. 나중에 다시 불러오거나 Data Explorer 결과를 CSV 파일로 열어 주세요.";
     }
 
     private void OpenCsv()
@@ -122,7 +123,7 @@ public class ReportAdminWindow : EditorWindow
         if (string.IsNullOrEmpty(path)) return;
         try
         {
-            SetReports(ReportAdminTasks.Arrange(ReportAdminTasks.ParseCsv(File.ReadAllText(path))));
+            SetReports(ReportAdminTasks.Arrange(ReportAdminTasks.ParseCsv(ReportAdminTasks.Decode(File.ReadAllBytes(path)))));
             status = $"신고 {reports.Count}건 (파일)";
         }
         catch (Exception e) { status = e.Message; }

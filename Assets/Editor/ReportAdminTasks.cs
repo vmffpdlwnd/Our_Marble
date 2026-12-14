@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,12 +19,12 @@ using UnityEditor;
 /// 코드와 저장소에 두지 않고 그 PC의 EditorPrefs에만 둔다. Editor 폴더의 코드라 게임 빌드에는 들어가지 않는다.
 ///
 /// 신고는 두 곳에서 읽는다.
-///   1) PlayFab의 일일 보고서(Daily Abuse Reports). 하루 단위라 방금 들어온 신고는 바로 안 보인다
+///   1) PlayFab의 일일 보고서(Daily Abuse Reports History Report). 하루 단위라 방금 들어온 신고는 바로 안 보인다
 ///   2) CSV 파일 (보고서를 내려받은 것, 또는 Data Explorer의 조회 결과를 내보낸 것)
 /// </summary>
 public static class ReportAdminTasks
 {
-    public const string DefaultReportName = "Daily Abuse Reports";
+    public const string DefaultReportName = "Daily Abuse Reports History Report";
 
     private const string SecretKeyKey = "OurMarble.ReportAdmin.SecretKey";
     private const string ReportNameKey = "OurMarble.ReportAdmin.ReportName";
@@ -118,11 +120,16 @@ public static class ReportAdminTasks
         return json["data"] as JObject ?? new JObject();
     }
 
-    /// <summary>오늘부터 days일 전까지의 일일 보고서를 읽는다. 보고서가 없는 날은 건너뛰고 그 수를 돌려준다. (날짜는 UTC)</summary>
-    public static async Task<(List<Report> reports, int missingDays)> LoadReportsAsync(int days, Action<string> progress)
+    /// <summary>
+    /// 오늘부터 days일 전까지의 일일 보고서를 읽는다. (날짜는 UTC)
+    /// 신고가 없는 날, 집계 전인 날 등 PlayFab이 오류를 주는 날은 건너뛰고, 그 날 수와 오류 이름을 돌려준다.
+    /// 오류 이름이 날마다 달라서 하나씩 고르지 않는다. 키나 보고서 이름이 틀리면 모든 날이 건너뛰어지고 이유에 남는다
+    /// </summary>
+    public static async Task<(List<Report> reports, int skippedDays, string reasons)> LoadReportsAsync(int days, Action<string> progress)
     {
         var reports = new List<Report>();
-        int missing = 0;
+        int skipped = 0;
+        var reasons = new SortedSet<string>();
         DateTime today = DateTime.UtcNow.Date;
 
         for (int i = 0; i < days; i++)
@@ -134,15 +141,28 @@ public static class ReportAdminTasks
                 JObject data = await CallAsync("GetDataReport",
                     new { ReportName = ReportName, Year = day.Year, Month = day.Month, Day = day.Day });
                 string url = (string)data["DownloadUrl"];
-                if (string.IsNullOrEmpty(url)) { missing++; continue; }
-                reports.AddRange(ParseCsv(await Http.GetStringAsync(url)));
+                if (string.IsNullOrEmpty(url)) { skipped++; reasons.Add("NoDownloadUrl"); continue; }
+                reports.AddRange(ParseCsv(Decode(await Http.GetByteArrayAsync(url)), day));
             }
-            catch (AdminException e) when (e.Error == "ReportNotAvailable") { missing++; }
+            catch (AdminException e) { skipped++; reasons.Add(e.Error ?? "Unknown"); }
         }
-        return (Arrange(reports), missing);
+        return (Arrange(reports), skipped, string.Join(", ", reasons));
     }
 
     // ───────────── CSV 읽기 ─────────────
+
+    /// <summary>파일 내용을 글로 바꾼다. 내려받은 보고서는 gzip으로 압축돼 있어 먼저 푼다</summary>
+    public static string Decode(byte[] bytes)
+    {
+        if (bytes.Length > 2 && bytes[0] == 0x1F && bytes[1] == 0x8B)
+        {
+            using var zip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+            using var plain = new MemoryStream();
+            zip.CopyTo(plain);
+            bytes = plain.ToArray();
+        }
+        return Encoding.UTF8.GetString(bytes);
+    }
 
     /// <summary>최근 것이 위로 오게 하고, 같은 신고는 하나만 남긴다</summary>
     public static List<Report> Arrange(List<Report> reports)
@@ -157,7 +177,7 @@ public static class ReportAdminTasks
     /// CSV 글에서 신고를 읽는다. 열 순서와 이름이 곳마다 달라서 첫 줄의 이름으로 찾는다.
     /// 신고당한 계정과 내용 열을 찾지 못하면 FormatException (메시지에 열 이름을 담는다)
     /// </summary>
-    public static List<Report> ParseCsv(string csv)
+    public static List<Report> ParseCsv(string csv, DateTime? day = null)
     {
         var result = new List<Report>();
         List<List<string>> rows = SplitCsv(csv);
@@ -178,7 +198,7 @@ public static class ReportAdminTasks
 
         int eventData = Find("eventdata"); // Data Explorer의 원본 결과는 내용이 이 열의 JSON 안에 있다
         int reportee = Find("reportee", "reportedplayer", "신고당한", "entityid");
-        int reporter = Find("reporter", "reportedby", "신고한");
+        int reporter = Find("reporter", "reportingplayer", "reportedby", "신고한");
         int comment = Find("comment", "reason", "내용");
         int time = Find("timestamp", "time", "date", "시간");
 
@@ -201,8 +221,11 @@ public static class ReportAdminTasks
             if (report.ReporteeId.Length == 0) continue;
 
             if (DateTime.TryParse(Cell(time), CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime parsed))
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal | DateTimeStyles.NoCurrentDateDefault, out DateTime parsed))
             {
+                // 시각만 적혀 있으면 그 보고서의 날짜를 붙인다
+                if (day.HasValue && parsed.Year == 1) parsed = DateTime.SpecifyKind(day.Value.Date + parsed.TimeOfDay, DateTimeKind.Utc);
+
                 // "시간" 열은 안내한 조회문에서 9시간을 더해 한국 시간으로 만든 것이다
                 report.TimeUtc = header[time].Trim() == "시간" ? parsed.AddHours(-9) : parsed;
             }
