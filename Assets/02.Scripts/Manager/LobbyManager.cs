@@ -544,6 +544,7 @@ public class LobbyManager : MonoBehaviour
         UpdateRefreshButton();
         PollConnection();
         PollUpdateNotice();
+        PollEmailNotice();
         PollRecord();
         PollResultHold();
 
@@ -896,6 +897,41 @@ public class LobbyManager : MonoBehaviour
 
     private void ShowUpdateNotice() =>
         UpdatePopup.Show(refreshButton != null ? refreshButton.image : null, connectionText);
+
+    // ───────────── 이메일 연결 안내 (v1.4.1) ─────────────
+
+    private static bool emailNoticeShown; // 켜 둔 동안 한 번만 띄운다
+
+    // 에디터에서 도메인 리로드 없이 플레이를 다시 시작해도 다시 확인할 수 있게 한다
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEmailNotice() => emailNoticeShown = false;
+
+    // 이메일과 전적을 서버에서 받는 때가 정해져 있지 않아서 매 프레임 본다.
+    // 로비 목록에서 다른 창 없이 온라인일 때만 띄운다 (대기방에서 띄우면 가입하러 가다가 방을 나가게 된다)
+    private void PollEmailNotice()
+    {
+        if (emailNoticeShown || connectionText == null || connection != ConnectionState.Connected || inRoom || Busy) return;
+        if (settingsView.IsOpen || createPopup.IsOpen) return;
+        if (roomSetup != null && roomSetup.IsOpen) return;
+        if (joinByCode != null && joinByCode.IsOpen) return;
+        if (portraitPicker != null && portraitPicker.IsOpen) return;
+
+        PhotonConnection photon = PhotonConnection.Instance;
+        if (photon == null) return;
+        PlayFabIdentity identity = photon.Identity;
+        PlayFabProfile profile = photon.Profile;
+        if (!EmailNoticeRules.ShouldShow(identity.AccountInfoLoaded, identity.HasEmail, profile.RecordLoaded, profile.Games)) return;
+
+        emailNoticeShown = true;
+        EmailNoticeRules.MarkShown();
+        EmailNoticePopup.Show(refreshButton != null ? refreshButton.image : null, connectionText, GoToEmailSignup);
+    }
+
+    // 가입 카드는 타이틀 화면에만 있다
+    private void GoToEmailSignup()
+    {
+        if (!SceneFlow.ToEmailSignup()) ShowToast("로그인 화면이 아직 없어요");
+    }
 
     // 설정창에서 언어를 바꿨을 때: 코드가 직접 만든 글자를 다시 그린다. (씬에 적힌 글자는 LocalizedText가 알아서 바꾼다)
     private void OnLanguageChanged()

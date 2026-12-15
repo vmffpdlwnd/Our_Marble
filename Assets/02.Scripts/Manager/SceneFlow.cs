@@ -19,6 +19,9 @@ public static class SceneFlow
     // 로그인 화면이 열리자마자 토스트로 보여줄 안내. (예: 연결이 끊겨 돌아온 경우) 로그인 씬이 읽고(ConsumeLoginNotice) 지운다.
     private static string pendingLoginNotice;
 
+    // 로비의 이메일 연결 안내에서 "이메일 연결"을 눌렀다. 로그인 씬(AccountCards)이 읽고(ConsumeOpenEmailCard) 지운다.
+    private static bool openEmailCard;
+
     // 게임에서 나가는 중 (나가기를 여러 번 눌러도 한 번만 처리한다)
     private static bool leavingGame;
 
@@ -34,6 +37,7 @@ public static class SceneFlow
     {
         reopenRoomSetup = false;
         pendingLoginNotice = null;
+        openEmailCard = false;
         leavingGame = false;
         GameMapId = 0;
     }
@@ -58,6 +62,24 @@ public static class SceneFlow
         string notice = pendingLoginNotice;
         pendingLoginNotice = null;
         return notice;
+    }
+
+    /// <summary>로그인 화면으로 가서 이메일 가입 카드를 바로 연다. (v1.4.1 3번 이메일 연결 안내)</summary>
+    public static bool ToEmailSignup()
+    {
+        openEmailCard = true;
+        if (ToLogin()) return true;
+
+        openEmailCard = false;
+        return false;
+    }
+
+    /// <summary>이메일 가입 카드를 바로 열어야 하는지 읽고 지운다. 로그인 씬이 시작할 때 한 번 부른다.</summary>
+    public static bool ConsumeOpenEmailCard()
+    {
+        bool value = openEmailCard;
+        openEmailCard = false;
+        return value;
     }
 
     /// <summary>로비로 간다. 로그인 성공 후, 또는 게임에서 방을 떠날 때. 방 정보는 로비가 비운다.</summary>

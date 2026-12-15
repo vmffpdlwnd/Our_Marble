@@ -63,6 +63,7 @@ public class AccountCards : MonoBehaviour
     private CardMode mode = CardMode.Login;
     private bool existingEmail;       // 로그인 모드 중에서, 이미 쓰는 이메일로 1단계를 눌러서 로그인으로 이어 주는 모양인지
     private bool busy;
+    private bool ready;               // 카드의 입력칸과 버튼을 모두 찾아 연결했는지
     private bool loginConfirmed;      // 익명 계정에서 로그인하면 사라진다는 안내를 한 번 보여 줬는지
     private bool newAccountConfirmed; // 가입 중인 계정을 버리고 새 계정으로 시작한다는 안내를 한 번 보여 줬는지
     private bool changeConfirmed;     // 이메일을 바꾸면 옛 이메일로 로그인할 수 없다는 안내를 한 번 보여 줬는지
@@ -130,7 +131,14 @@ public class AccountCards : MonoBehaviour
 
         // 이 기기의 계정이 이메일 계정인지 알아 둔다. (버튼 글자를 "로그아웃"으로 바꾸려고) 못 받아도 게임에는 영향이 없다.
         _ = identity.RefreshAccountInfoAsync();
+        ready = true;
         return true;
+    }
+
+    // 로비의 이메일 연결 안내에서 왔으면 카드를 바로 연다. (화면이 다 준비된 뒤라야 입력칸에 커서가 간다)
+    private void Start()
+    {
+        if (SceneFlow.ConsumeOpenEmailCard() && ready) OnEmailLoginButton();
     }
 
     private void OnDestroy()
