@@ -666,3 +666,9 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 연결 안 됨	No connection
 마이크를 쓸 수 없어요. 브라우저에서 허용하거나 새 창에서 열어 주세요	Can't use the microphone. Allow it in your browser or open the game in a new window
 마이크를 쓸 수 없어요. 마이크 연결과 Windows 마이크 권한을 확인해 주세요	Can't use the microphone. Check the connection and Windows microphone permission
+이메일을 연결해 주세요	Link your email
+스토어판으로 옮길 때 전적을 지키려면 이메일을 연결해 주세요	Link your email to keep your record when you move to the store version
+지금 닉네임과 전적은 그대로 이어져요	Your nickname and record stay as they are
+다시 보지 않기	Don't show again
+나중에	Later
+이메일 연결	Link email
