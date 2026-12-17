@@ -29,7 +29,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public const string NetworkVersion = "6";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.7";
+    public const string CodeRevision = "11-3.8";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -328,6 +328,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (auth == null)
         {
             Add("PlayFab 인증을 받지 못해 Photon에 연결하지 않습니다");
+            ErrorLog.Connection("PlayFab 인증 실패", Identity.LastError);
             await Disconnect();
             return false;
         }
@@ -342,6 +343,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         catch (Exception e)
         {
             Add("로비 입장 오류: " + e.Message);
+            ErrorLog.Connection("로비 입장 실패", e.Message);
             await Disconnect();
             return false;
         }
@@ -349,6 +351,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (!result.Ok)
         {
             Add($"로비 입장 실패: {result.ShutdownReason} {result.ErrorMessage}");
+            ErrorLog.Connection("로비 입장 실패", $"{result.ShutdownReason} {result.ErrorMessage}");
             await Disconnect();
             return false;
         }
@@ -460,6 +463,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (auth == null)
         {
             Add("PlayFab 인증을 받지 못해 방에 들어가지 못했습니다");
+            ErrorLog.Connection("PlayFab 인증 실패", Identity.LastError);
             await Disconnect();
             return StartResult.Failed;
         }
@@ -486,6 +490,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         catch (Exception e)
         {
             Add("방 시작 오류: " + e.Message);
+            ErrorLog.Connection("방 시작 실패", e.Message);
             await Disconnect();
             return StartResult.Failed;
         }
@@ -493,6 +498,10 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (!result.Ok)
         {
             Add($"방 시작 실패: {result.ShutdownReason} {result.ErrorMessage}");
+            // 닫혔거나 가득 찼거나 사라진 방은 흔히 있는 일이라 모으지 않는다
+            string reason = result.ShutdownReason.ToString();
+            if (reason != "GameClosed" && reason != "GameIsFull" && reason != "GameNotFound")
+                ErrorLog.Connection("방 시작 실패", $"{reason} {result.ErrorMessage}");
             await Disconnect();
             return StartResult.Failed;
         }
@@ -733,6 +742,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
     private void Update()
     {
+        ErrorLog.Tick(Identity); // 모아 둔 오류 보내기 (v1.4.1 4번). 다른 처리에서 예외가 나도 보내지도록 맨 앞에 둔다
+
         LobbyBridge.Tick(); // 방 안이 아닐 때도 돈다 (로비 연결이 끊겨 있으면 스스로 다시 연결한다)
 
         // 온라인으로 있는 동안(로비, 대기방, 게임) 다른 기기가 같은 계정으로 로그인했는지 몇십 초마다 확인한다 (v1.3.3 접속 규칙 1)
@@ -827,7 +838,10 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 연결이 완성된 뒤에 끊긴 경우만 "끊김"으로 알린다
         if (previous == ConnectionState.InLobby || previous == ConnectionState.InSession)
+        {
+            ErrorLog.Connection("연결 끊김", $"{reason} ({previous})");
             ConnectionLost?.Invoke(previous, reason);
+        }
     }
 
     /// <summary>개발용: 예기치 않은 연결 끊김을 흉내 낸다. (우리가 끊는 게 아니라서 끊김 처리가 실제처럼 동작한다)</summary>
@@ -851,6 +865,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     {
         if (r != runner) return;
         Add("연결 실패: " + reason);
+        ErrorLog.Connection("서버 연결 실패", reason.ToString());
     }
 
     public void OnConnectRequest(NetworkRunner r, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
