@@ -11,6 +11,13 @@
 효과음	Sound
 언어	Language
 뉴비 옵션	Beginner Mode
+화면	Screen
+전체 화면	Full screen
+창 모드	Window
+해상도	Resolution
+UI 크기	UI size
+게임 종료	Quit game
+한 번 더 누르면 종료	Press again to quit
 뉴비	Beginner
 기본형	Balanced
 부동산형	Tycoon
