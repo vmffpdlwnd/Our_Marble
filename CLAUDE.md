@@ -55,6 +55,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 방 코드 복사(칩을 눌렀을 때) | `LobbyManager`의 `CopyRoomCode` → `Util/ClipboardCopy` |
 | 대기방 화면(준비, 설정, 채팅) | `UI/Views/RoomSetupView`, 채팅 창구는 `Chat/ChatService` (통로 `Room`은 대기방과 인게임, `Lobby`는 로비 전체 채팅). 방 채팅을 방 서버(LobbyNetwork의 CHAT_SEND, CHAT_BROADCAST)에 잇는 것은 `Chat/RoomChatBridge` (LobbyNetwork가 씬이 바뀌어도 남아서 게임 씬에서도 이어진다) |
 | 설정창(배경음, 효과음, 언어 선택) | `UI/Views/Common/SettingsView` + `Canvas_Settings` 프리팹. 로비(`LobbyManager`), 게임(`UIManager`), 로그인(`TitleManager`, `Canvas_Login/SettingsButton`)이 같은 프리팹을 쓴다. 언어 선택 줄은 `SettingsView`가 코드로 만든다 |
+| 화면 설정과 게임 종료 (v1.4.1 5번, Windows) | 설정창 오른쪽 열은 `SettingsView`의 `BuildScreenColumn`(전체 화면과 창 모드, 해상도, UI 크기, 게임 종료 버튼. 코드로 만듦). 적용은 `UI/Core/ScreenSettings`(UI 크기는 모든 `CanvasScaler`의 기준 해상도 1920x1080을 나눔. 코드로 캔버스를 만들면 `ScreenSettings.Apply`를 불러야 함), 고를 수 있는 해상도와 단계는 `UI/Core/ScreenRules` |
 | 배경음과 효과음 | `Manager/SoundManager` (첫 씬에서 스스로 생김. 씬 이름으로 `Resources/Audio/Bgm/Bgm_이름`, 효과음 종류 `Sfx`와 파일 표 `SfxTable`, UI 클릭과 내 돈 소리는 자동). 볼륨은 `SettingsView.BgmVolume`, `SfxVolume`, `SoundChanged`. 소리 파일은 `Assets/Resources/Audio/` |
 | 한/영 전환(번역) | `Localization/Loc`(언어 저장, `Loc.T`, `Loc.Bind`, `Loc.TName`, `Loc.TShort`, `Loc.Rank`, 값이 끝에 붙은 글의 앞부분 번역, 씬이 열릴 때 한국어 글자 자동 묶기), `Localization/LocalizedText`(언어가 바뀌면 글자를 다시 번역). 번역표는 `Assets/Resources/Localization/en.txt` (한국어 문장이 키). 빠진 글 점검은 `tools/check_translations.py` |
 | 게임 씬 진행(알림 받아 화면 연출) | `Manager/GameManager`, 화면 표시는 `Screen/GameScreen`, UI 진입점은 `Manager/UIManager` |

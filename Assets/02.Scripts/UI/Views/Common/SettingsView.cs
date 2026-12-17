@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -7,6 +8,7 @@ using UnityEngine.UI;
 /// 설정 팝업. Canvas_Settings에 붙는다. 로비와 게임 씬이 같은 프리팹을 쓴다.
 /// 창 아래의 닫기 버튼으로만 닫는다. (배경을 누르거나 Esc를 눌러도, 설정 버튼을 다시 눌러도 닫히지 않는다.)
 /// 값은 PlayerPrefs에 저장하고, 바뀔 때마다 SoundChanged를 알린다. SoundManager가 BgmVolume, SfxVolume을 읽어 바로 반영한다.
+/// Windows에서는 오른쪽에 화면 설정(전체 화면, 해상도, UI 크기)과 게임 종료 버튼이 붙는다. (v1.4.1)
 /// 뉴비 옵션(v1.3)도 여기서 켜고 끈다. 로비에서만 바꿀 수 있고, 게임 씬에서는 보이기만 하고 잠긴다. (LobbyManager가 NewbieChanged를 받아 호스트에 알린다)
 /// </summary>
 public class SettingsView : UIView
@@ -93,11 +95,14 @@ public class SettingsView : UIView
         BuildLanguageSection();
         BuildNewbieSection();
         BuildSupportSection();
+        BuildScreenColumn(); // 창을 넓히고 닫기 버튼을 옮기므로, 닫기 버튼을 복사하는 줄들 뒤에 만든다
     }
 
     public override void Open()
     {
         RefreshNewbieRow(); // 로비인지 게임인지는 열 때마다 본다
+        SyncScreenRows();   // Alt+Enter로 바뀌었을 수 있다
+        DisarmQuit();
         base.Open();
     }
 
@@ -341,5 +346,228 @@ public class SettingsView : UIView
             Loc.Bind(label, caption);
         }
         return button;
+    }
+
+    // ───────────── 화면 설정 열과 게임 종료 (v1.4.1, Windows) ─────────────
+    // 아래로 더하면 창이 화면보다 커져서, 창을 넓혀 오른쪽에 열을 하나 만든다. 웹에서는 만들지 않아 창이 그대로다.
+
+    private const float ColumnStep = 660f;      // 한 줄의 폭(620)과 열 사이 간격(40)
+    private const float StepButtonWidth = 56f;
+    private const float StepValueWidth = 220f;
+    private const float QuitConfirmSeconds = 3f; // 게임 중에 잘못 눌러 꺼지지 않게, 이 안에 한 번 더 눌러야 끝난다
+
+    private Button fullscreenButton, windowedButton;
+    private Button resolutionPrev, resolutionNext, scalePrev, scaleNext;
+    private TMP_Text resolutionText, scaleText, quitLabel;
+    private List<(int width, int height)> resolutions;
+    private int resolutionIndex;
+    private bool fullscreen;
+    private float quitArmedUntil;
+
+    private void BuildScreenColumn()
+    {
+        if (!ScreenSettings.Supported) return;
+
+        var window = transform.Find("SettingsPopup/Window") as RectTransform;
+        var bgmSection = window != null ? window.Find("BgmSection") as RectTransform : null;
+        var sfxSection = window != null ? window.Find("SfxSection") as RectTransform : null;
+        if (window == null || bgmSection == null || sfxSection == null || confirmButton == null) return;
+        if (window.Find("ScreenSection") != null) return; // 이미 만들었다
+
+        window.sizeDelta += new Vector2(ColumnStep, 0f);
+        if (window.Find("Divider") is RectTransform divider) divider.sizeDelta += new Vector2(ColumnStep, 0f);
+
+        Vector2 top = bgmSection.anchoredPosition + new Vector2(ColumnStep, 0f);
+
+        RectTransform mode = MakeScreenRow(window, sfxSection, "ScreenSection", "화면", top);
+        windowedButton = MakeModeButton(mode, "WindowedButton", "창 모드", -24f);
+        fullscreenButton = MakeModeButton(mode, "FullscreenButton", "전체 화면", -24f - LanguageButtonWidth - 12f);
+        fullscreenButton.onClick.AddListener(() => ChooseFullscreen(true));
+        windowedButton.onClick.AddListener(() => ChooseFullscreen(false));
+
+        RectTransform size = MakeScreenRow(window, sfxSection, "ResolutionSection", "해상도", top + new Vector2(0f, -RowStep));
+        resolutionText = MakeStepper(size, out resolutionPrev, out resolutionNext);
+        resolutionPrev.onClick.AddListener(() => StepResolution(-1));
+        resolutionNext.onClick.AddListener(() => StepResolution(1));
+
+        RectTransform scale = MakeScreenRow(window, sfxSection, "UiScaleSection", "UI 크기", top + new Vector2(0f, -RowStep * 2f));
+        scaleText = MakeStepper(scale, out scalePrev, out scaleNext);
+        scalePrev.onClick.AddListener(() => StepScale(-1));
+        scaleNext.onClick.AddListener(() => StepScale(1));
+
+        BuildQuitButton(window);
+        SyncScreenRows();
+    }
+
+    // 효과음 줄을 복사해 배경과 이름만 남긴다
+    private static RectTransform MakeScreenRow(RectTransform window, RectTransform source, string objectName, string caption, Vector2 position)
+    {
+        var section = Instantiate(source, window);
+        section.name = objectName;
+        section.anchoredPosition = position;
+        foreach (string child in new[] { "SfxSlider", "SfxToggle", "ValueChip" })
+        {
+            var t = section.Find(child);
+            if (t == null) continue;
+            t.gameObject.SetActive(false);
+            Destroy(t.gameObject);
+        }
+
+        var label = section.Find("Label")?.GetComponent<TMP_Text>();
+        if (label != null)
+        {
+            label.rectTransform.sizeDelta = new Vector2(150f, label.rectTransform.sizeDelta.y);
+            FitText(label);
+            Loc.Bind(label, caption);
+        }
+        return section;
+    }
+
+    private Button MakeModeButton(RectTransform parent, string objectName, string caption, float x)
+    {
+        Button button = MakeLanguageButton(parent, objectName, caption, x);
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            FitText(label);
+            Loc.Bind(label, caption);
+        }
+        return button;
+    }
+
+    // "<  값  >" 모양. 값 글자는 줄 이름을 복사해 가운데 정렬로 둔다
+    private TMP_Text MakeStepper(RectTransform section, out Button previous, out Button next)
+    {
+        next = MakeStepButton(section, "NextButton", ">", -24f);
+        previous = MakeStepButton(section, "PreviousButton", "<", -24f - StepButtonWidth - StepValueWidth);
+
+        var value = Instantiate(section.Find("Label").GetComponent<TMP_Text>(), section);
+        value.name = "Value";
+        var rect = value.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(1f, 0.5f);
+        rect.sizeDelta = new Vector2(StepValueWidth, rect.sizeDelta.y);
+        rect.anchoredPosition = new Vector2(-24f - StepButtonWidth, 0f);
+        value.alignment = TextAlignmentOptions.Center;
+        return value;
+    }
+
+    private Button MakeStepButton(RectTransform parent, string objectName, string caption, float x)
+    {
+        Button button = MakeLanguageButton(parent, objectName, caption, x);
+        ((RectTransform)button.transform).sizeDelta = new Vector2(StepButtonWidth, 56f);
+        if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.Neutral;
+
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.color = UIPalette.Ink;
+        return button;
+    }
+
+    // 영어는 길어서, 칸에 안 들어가면 글자를 줄인다
+    private static void FitText(TMP_Text label)
+    {
+        label.fontSizeMax = label.fontSize;
+        label.fontSizeMin = 14f;
+        label.enableAutoSizing = true;
+    }
+
+    // 닫기 버튼은 왼쪽 열 아래로 옮기고, 같은 모양의 게임 종료 버튼을 오른쪽 열 아래에 둔다
+    private void BuildQuitButton(RectTransform window)
+    {
+        var close = (RectTransform)confirmButton.transform;
+        var button = Instantiate(confirmButton, window);
+        button.name = "QuitButton";
+        ((RectTransform)button.transform).anchoredPosition = close.anchoredPosition + new Vector2(ColumnStep * 0.5f, 0f);
+        close.anchoredPosition += new Vector2(-ColumnStep * 0.5f, 0f);
+
+        if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.RedBg;
+        quitLabel = button.GetComponentInChildren<TMP_Text>(true);
+        if (quitLabel != null)
+        {
+            quitLabel.color = UIPalette.RedText;
+            FitText(quitLabel);
+            Loc.Bind(quitLabel, "게임 종료");
+        }
+        SetOnClick(button, PressQuit);
+    }
+
+    private void PressQuit()
+    {
+        if (Time.unscaledTime < quitArmedUntil)
+        {
+            ScreenSettings.Quit();
+            return;
+        }
+        quitArmedUntil = Time.unscaledTime + QuitConfirmSeconds;
+        if (quitLabel != null) Loc.Bind(quitLabel, "한 번 더 누르면 종료");
+    }
+
+    private void DisarmQuit()
+    {
+        quitArmedUntil = 0f;
+        if (quitLabel != null) Loc.Bind(quitLabel, "게임 종료");
+    }
+
+    private void Update()
+    {
+        if (quitArmedUntil > 0f && Time.unscaledTime >= quitArmedUntil) DisarmQuit();
+    }
+
+    // 지금 화면 상태를 읽어 줄에 보인다. 바꾼 화면은 프레임이 끝나야 반영돼서, 바꾼 직후에는 읽지 않는다
+    private void SyncScreenRows()
+    {
+        if (resolutionText == null) return;
+
+        fullscreen = Screen.fullScreen;
+        resolutions = ScreenRules.Resolutions(Display.main.systemWidth, Display.main.systemHeight, fullscreen);
+        resolutionIndex = ScreenRules.NearestIndex(resolutions, Screen.width);
+        RefreshScreenRows();
+    }
+
+    private void RefreshScreenRows()
+    {
+        Paint(fullscreenButton, fullscreen);
+        Paint(windowedButton, !fullscreen);
+
+        var size = resolutions[resolutionIndex];
+        resolutionText.text = $"{size.width} x {size.height}";
+        resolutionPrev.interactable = resolutionIndex > 0;
+        resolutionNext.interactable = resolutionIndex < resolutions.Count - 1;
+
+        int step = ScreenRules.ScaleIndex(ScreenSettings.UiScale);
+        scaleText.text = $"{Mathf.RoundToInt(ScreenRules.ScaleSteps[step] * 100)}%";
+        scalePrev.interactable = step > 0;
+        scaleNext.interactable = step < ScreenRules.ScaleSteps.Length - 1;
+    }
+
+    // 전체 화면이나 창으로 바꿀 때는 그 방식에서 고를 수 있는 가장 큰 크기를 쓴다
+    private void ChooseFullscreen(bool value)
+    {
+        if (value == fullscreen) return;
+
+        fullscreen = value;
+        resolutions = ScreenRules.Resolutions(Display.main.systemWidth, Display.main.systemHeight, fullscreen);
+        resolutionIndex = resolutions.Count - 1;
+        ApplyScreen();
+    }
+
+    private void StepResolution(int direction)
+    {
+        resolutionIndex = Mathf.Clamp(resolutionIndex + direction, 0, resolutions.Count - 1);
+        ApplyScreen();
+    }
+
+    private void ApplyScreen()
+    {
+        var size = resolutions[resolutionIndex];
+        ScreenSettings.SetScreen(size.width, size.height, fullscreen);
+        RefreshScreenRows();
+    }
+
+    private void StepScale(int direction)
+    {
+        int step = Mathf.Clamp(ScreenRules.ScaleIndex(ScreenSettings.UiScale) + direction, 0, ScreenRules.ScaleSteps.Length - 1);
+        ScreenSettings.SetUiScale(ScreenRules.ScaleSteps[step]);
+        RefreshScreenRows();
     }
 }

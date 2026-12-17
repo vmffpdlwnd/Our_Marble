@@ -57,6 +57,7 @@ public class PhotonReconnectOverlay : MonoBehaviour
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
+        ScreenSettings.Apply(scaler); // UI 크기 설정 (v1.4.1 5번)
         gameObject.AddComponent<GraphicRaycaster>();
 
         // 화면 전체를 어둡게 덮는다. 이 막이 입력을 받아서 아래 게임 화면은 눌리지 않는다.
