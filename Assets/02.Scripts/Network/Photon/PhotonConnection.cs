@@ -539,12 +539,15 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// </summary>
     private async Task<MaintenanceCheck> CheckMaintenanceAsync()
     {
-        PlayFabRest.Result result = await Identity.CallAsync("/Client/GetTitleData", new { Keys = new[] { MaintenanceRules.TitleDataKey } });
+        // 점검 표시와 게임 안 업데이트 값(GameLive, v1.4.1 6번)을 한 번에 읽는다
+        PlayFabRest.Result result = await Identity.CallAsync("/Client/GetTitleData", new { Keys = new[] { MaintenanceRules.TitleDataKey, GameLiveRules.TitleDataKey } });
         if (!result.Ok)
         {
             Add($"점검 표시를 읽지 못해 평소처럼 연결합니다 ({result.ErrorCode})");
             return MaintenanceCheck.Open;
         }
+
+        LoadGameLive((string)result.Data?["Data"]?[GameLiveRules.TitleDataKey]);
 
         string json = (string)result.Data?["Data"]?[MaintenanceRules.TitleDataKey];
         MaintenanceCheck check = MaintenanceRules.Evaluate(json, MaintenanceRules.ParseNetworkVersion(NetworkVersion));
@@ -558,6 +561,27 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         }
 #endif
         return check;
+    }
+
+    /// <summary>
+    /// 게임 안 업데이트로 받은 값 (공지, 봇과 순위 보정 숫자). 읽지 못했으면 마지막으로 읽은 값, 한 번도 못 읽었으면 빈 값(기본값)이다. (v1.4.1 6번)
+    /// </summary>
+    public GameLiveData Live { get; private set; } = GameLiveData.Empty;
+
+    private string lastLiveJson; // 같은 값이면 다시 걸지 않는다
+
+    // 키가 없으면 빈 값이라, Title Data에서 키를 지우면 기본값으로 돌아간다
+    private void LoadGameLive(string json)
+    {
+        json = json ?? "";
+        if (json == lastLiveJson) return;
+
+        lastLiveJson = json;
+        Live = GameLiveRules.Parse(json);
+        GameLiveRules.Apply(Live);
+        Add(json.Length == 0
+            ? "게임 안 업데이트 값 없음 (기본값)"
+            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종)");
     }
 
     /// <summary>
