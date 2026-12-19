@@ -545,6 +545,7 @@ public class LobbyManager : MonoBehaviour
         PollConnection();
         PollUpdateNotice();
         PollEmailNotice();
+        PollNotice();
         PollRecord();
         PollResultHold();
 
@@ -897,6 +898,15 @@ public class LobbyManager : MonoBehaviour
 
     private void ShowUpdateNotice() =>
         UpdatePopup.Show(refreshButton != null ? refreshButton.image : null, connectionText);
+
+    // ───────────── 공지 띠 (v1.4.1 6번) ─────────────
+
+    // 게임 안 업데이트(GameLive)로 받은 공지를 로비 목록 화면 위에 띠로 보여 준다. 방 안과 다른 창이 열려 있을 때는 숨긴다
+    private void PollNotice()
+    {
+        bool allowed = connectionText != null && !inRoom && !settingsView.IsOpen;
+        NoticeBanner.Poll(allowed, refreshButton != null ? refreshButton.image : null, connectionText);
+    }
 
     // ───────────── 이메일 연결 안내 (v1.4.1) ─────────────
 

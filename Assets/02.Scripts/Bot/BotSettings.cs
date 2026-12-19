@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 /// <summary>
 /// 봇 성향 목록입니다. 고르는 화면은 없고, 게임을 시작할 때 호스트가 봇마다 뽑은 숫자(PlayerState.BotNumber)의 끝자리로 정합니다.
@@ -154,8 +155,47 @@ public class BotSettings
         return Math.Max(0, Math.Min(1, value));
     }
 
-    /// <summary>성향에 맞는 설정값을 만듭니다.</summary>
+    // ───────────── 게임 안 업데이트 (v1.4.1 6번) ─────────────
+
+    private static Dictionary<BotPersonality, Dictionary<string, double>> overrides;
+
+    /// <summary>
+    /// Title Data의 GameLive에서 받은 성향별 숫자를 건다. (GameLiveRules) 비우면 코드에 든 기본값으로 돌아간다.
+    /// 봇은 호스트만 돌리므로 사람마다 값이 달라도 한 판 안에서 어긋나지 않는다.
+    /// </summary>
+    public static void SetOverrides(Dictionary<BotPersonality, Dictionary<string, double>> value) => overrides = value;
+
+    // 받은 숫자를 덮어쓴다. 사람이 손으로 적는 값이라 범위를 벗어나면 가까운 값으로 맞춘다. 모르는 이름은 무시한다
+    private static void ApplyOverrides(BotPersonality personality, BotSettings settings)
+    {
+        if (overrides == null || !overrides.TryGetValue(personality, out Dictionary<string, double> values)) return;
+
+        foreach (KeyValuePair<string, double> pair in values)
+        {
+            double v = pair.Value;
+            switch (pair.Key)
+            {
+                case "MaxCashShortProbability": settings.MaxCashShortProbability = Math.Max(0d, Math.Min(1d, v)); break;
+                case "GoodLandReturn": settings.GoodLandReturn = Math.Max(0.1d, Math.Min(MaxGoodLandReturn, v)); break;
+                case "SafeCashReserve": settings.SafeCashReserve = (long)Math.Max(0d, Math.Min(10000000d, Math.Round(v))); break;
+                case "MaxPaybackRounds": settings.MaxPaybackRounds = Math.Max(1d, Math.Min(100d, v)); break;
+                case "BetterLandMargin": settings.BetterLandMargin = Math.Max(0d, Math.Min(1d, v)); break;
+                case "MaxMissedChance": settings.MaxMissedChance = Math.Max(0d, Math.Min(1d, v)); break;
+                case "EndGameRounds": settings.EndGameRounds = (int)Math.Max(0d, Math.Min(20d, Math.Round(v))); break;
+                case "WelfareFundWorthTrip": settings.WelfareFundWorthTrip = (long)Math.Max(0d, Math.Min(10000000d, Math.Round(v))); break;
+            }
+        }
+    }
+
+    /// <summary>성향에 맞는 설정값을 만듭니다. Title Data로 받은 숫자가 있으면 그 값으로 덮어씁니다.</summary>
     public static BotSettings For(BotPersonality personality)
+    {
+        BotSettings settings = Create(personality);
+        ApplyOverrides(personality, settings);
+        return settings;
+    }
+
+    private static BotSettings Create(BotPersonality personality)
     {
         switch (personality)
         {

@@ -73,24 +73,111 @@ public static class BalanceRules
     // 주사위 결과와 황금열쇠 카드를 점수로 비교한다. 플레이해 보고 숫자만 고치면 되게 여기에 모아 둔다.
     // 돈이 오가는 것(통행료, 월급, 기부금, 카드 금액)은 1점 = PointWon원으로 바꾸고, 돈이 아닌 것은 아래 고정 점수다.
 
-    public const long PointWon = 10000;          // 1점이 몇 원인지
-    public const int WorldTravelScore = 30;      // 세계여행 칸: 다음 차례에 원하는 칸으로 간다
-    public const int BuyableLandScore = 20;      // 빈 땅인데 살 돈이 있다 (없으면 0)
-    public const int BuildableLandScore = 15;    // 내 땅인데 지을 수 있다 (최고 단계이거나 돈이 없으면 0)
-    public const int IslandScore = -40;          // 무인도 칸, 무인도에 남음, 3연속 더블, 무인도 카드
-    public const int RollAgainScore = 10;        // 더블로 한 번 더 굴린다
-    public const int TollDoubleScore = 10;       // 통행료 2배 카드 (내 땅이 없으면 0)
-    public const int TollFreeScore = 15;         // 통행료 면제권
-    public const int TollHalfScore = 8;          // 통행료 반값권
-    public const int BuildDiscountScore = 8;     // 건설 할인권
-    public const int IslandEscapeScore = 5;      // 무인도 탈출권 (갇혀야 쓸모 있다)
-    public const int TakeoverShieldScore = 5;    // 인수 방지권 (내 땅이 없으면 0)
-    public const int NestedGoldenKeyScore = 0;   // 카드로 옮겨 간 칸이 또 황금열쇠면 (기대 점수를 끝없이 계산하지 않게 0으로 본다)
+    public static long PointWon = 10000;          // 1점이 몇 원인지
+    public static int WorldTravelScore = 30;      // 세계여행 칸: 다음 차례에 원하는 칸으로 간다
+    public static int BuyableLandScore = 20;      // 빈 땅인데 살 돈이 있다 (없으면 0)
+    public static int BuildableLandScore = 15;    // 내 땅인데 지을 수 있다 (최고 단계이거나 돈이 없으면 0)
+    public static int IslandScore = -40;          // 무인도 칸, 무인도에 남음, 3연속 더블, 무인도 카드
+    public static int RollAgainScore = 10;        // 더블로 한 번 더 굴린다
+    public static int TollDoubleScore = 10;       // 통행료 2배 카드 (내 땅이 없으면 0)
+    public static int TollFreeScore = 15;         // 통행료 면제권
+    public static int TollHalfScore = 8;          // 통행료 반값권
+    public static int BuildDiscountScore = 8;     // 건설 할인권
+    public static int IslandEscapeScore = 5;      // 무인도 탈출권 (갇혀야 쓸모 있다)
+    public static int TakeoverShieldScore = 5;    // 인수 방지권 (내 땅이 없으면 0)
+    public static int NestedGoldenKeyScore = 0;   // 카드로 옮겨 간 칸이 또 황금열쇠면 (기대 점수를 끝없이 계산하지 않게 0으로 본다)
 
     // 황금열쇠 뽑기 가중치. 평소에는 모든 카드가 CardBaseWeight로 같은 확률이다.
     // 꼴찌와 뉴비는 CardBaseWeight + 점수/2, 1등은 CardBaseWeight - 점수/2이고, CardMinWeight보다 작아지지 않는다.
-    public const int CardBaseWeight = 20;
-    public const int CardMinWeight = 5;
+    public static int CardBaseWeight = 20;
+    public static int CardMinWeight = 5;
+
+    // ───────────── 게임 안 업데이트 (v1.4.1 6번) ─────────────
+    // 위의 점수와 가중치, 켜는 조건, 뉴비 더블 확률은 Title Data의 GameLive로 배포 없이 바꿀 수 있다. (GameLiveRules)
+    // 호스트만 계산하는 값이라 사람마다 달라도 한 판 안에서 어긋나지 않는다. 그래서 const가 아니라 static으로 둔다.
+
+    private static readonly string[] TunableNames =
+    {
+        "PointWon", "WorldTravelScore", "BuyableLandScore", "BuildableLandScore", "IslandScore", "RollAgainScore",
+        "TollDoubleScore", "TollFreeScore", "TollHalfScore", "BuildDiscountScore", "IslandEscapeScore", "TakeoverShieldScore",
+        "NestedGoldenKeyScore", "CardBaseWeight", "CardMinWeight", "ActivePercent", "NewbieDoubleChance",
+    };
+
+    private static Dictionary<string, double> defaultNumbers; // 처음 건드리기 전의 값 (빌드에 든 기본값)
+
+    private static double GetNumber(string name)
+    {
+        switch (name)
+        {
+            case "PointWon": return PointWon;
+            case "WorldTravelScore": return WorldTravelScore;
+            case "BuyableLandScore": return BuyableLandScore;
+            case "BuildableLandScore": return BuildableLandScore;
+            case "IslandScore": return IslandScore;
+            case "RollAgainScore": return RollAgainScore;
+            case "TollDoubleScore": return TollDoubleScore;
+            case "TollFreeScore": return TollFreeScore;
+            case "TollHalfScore": return TollHalfScore;
+            case "BuildDiscountScore": return BuildDiscountScore;
+            case "IslandEscapeScore": return IslandEscapeScore;
+            case "TakeoverShieldScore": return TakeoverShieldScore;
+            case "NestedGoldenKeyScore": return NestedGoldenKeyScore;
+            case "CardBaseWeight": return CardBaseWeight;
+            case "CardMinWeight": return CardMinWeight;
+            case "ActivePercent": return ActivePercent;
+            case "NewbieDoubleChance": return NewbieDoubleChance;
+            default: return double.NaN;
+        }
+    }
+
+    // 사람이 손으로 적는 값이라 범위를 벗어나면 가까운 값으로 맞춘다. (0원짜리 점수, 100%가 넘는 확률 같은 것으로 게임이 깨지지 않게)
+    private static void SetNumber(string name, double value)
+    {
+        switch (name)
+        {
+            case "PointWon": PointWon = (long)Math.Max(1d, Math.Round(value)); break;
+            case "WorldTravelScore": WorldTravelScore = ClampScore(value); break;
+            case "BuyableLandScore": BuyableLandScore = ClampScore(value); break;
+            case "BuildableLandScore": BuildableLandScore = ClampScore(value); break;
+            case "IslandScore": IslandScore = ClampScore(value); break;
+            case "RollAgainScore": RollAgainScore = ClampScore(value); break;
+            case "TollDoubleScore": TollDoubleScore = ClampScore(value); break;
+            case "TollFreeScore": TollFreeScore = ClampScore(value); break;
+            case "TollHalfScore": TollHalfScore = ClampScore(value); break;
+            case "BuildDiscountScore": BuildDiscountScore = ClampScore(value); break;
+            case "IslandEscapeScore": IslandEscapeScore = ClampScore(value); break;
+            case "TakeoverShieldScore": TakeoverShieldScore = ClampScore(value); break;
+            case "NestedGoldenKeyScore": NestedGoldenKeyScore = ClampScore(value); break;
+            case "CardBaseWeight": CardBaseWeight = (int)Math.Max(1d, Math.Min(1000d, Math.Round(value))); break;
+            case "CardMinWeight": CardMinWeight = (int)Math.Max(1d, Math.Min(1000d, Math.Round(value))); break;
+            case "ActivePercent": ActivePercent = (int)Math.Max(1d, Math.Min(100d, Math.Round(value))); break;
+            case "NewbieDoubleChance": NewbieDoubleChance = Math.Max(0d, Math.Min(1d, value)); break;
+        }
+    }
+
+    private static int ClampScore(double value) => (int)Math.Max(-1000d, Math.Min(1000d, Math.Round(value)));
+
+    /// <summary>
+    /// Title Data에서 받은 숫자를 건다. 이름이 없는 항목은 기본값으로 되돌린다. (키를 지우면 원래대로 된다)
+    /// 모르는 이름은 무시한다. 건 개수를 돌려준다.
+    /// </summary>
+    public static int ApplyNumbers(IReadOnlyDictionary<string, double> values)
+    {
+        if (defaultNumbers == null)
+        {
+            defaultNumbers = new Dictionary<string, double>();
+            foreach (string name in TunableNames) defaultNumbers[name] = GetNumber(name);
+        }
+
+        int applied = 0;
+        foreach (string name in TunableNames)
+        {
+            double value = defaultNumbers[name];
+            if (values != null && values.TryGetValue(name, out double given)) { value = given; applied++; }
+            SetNumber(name, value);
+        }
+        return applied;
+    }
 
     // ───────────── 켜는 조건 ─────────────
 
@@ -98,7 +185,7 @@ public static class BalanceRules
     /// 꼴찌 총자산이 1등의 이 비율(%) 미만이면 순위 보정을 켠다. 인원과 상관없이 같은 값이다. (2인 게임도)
     /// 차이가 작을 때까지 켜면 앞선 사람이 이유 없이 손해를 보므로, 벌어졌을 때만 켠다. 값은 플레이해 보고 고친다.
     /// </summary>
-    public const int ActivePercent = 70;
+    public static int ActivePercent = 70;
 
     /// <summary>
     /// 지금의 1등, 꼴찌와 순위 보정을 켜는지 계산한다. 상태는 바꾸지 않는다.
@@ -312,7 +399,7 @@ public static class BalanceRules
     // ───────────── 뉴비 주사위 ─────────────
 
     /// <summary>뉴비 옵션의 한 번 굴림 더블 확률. (보통은 1/6, 약 17%)</summary>
-    public const double NewbieDoubleChance = 0.25;
+    public static double NewbieDoubleChance = 0.25;
 
     /// <summary>
     /// 주사위 두 개를 굴린다. newbie면 더블이 NewbieDoubleChance 확률로 나온다. (뉴비 옵션, 1등이면 1등 패널티가 먼저라 newbie=false로 부른다)
