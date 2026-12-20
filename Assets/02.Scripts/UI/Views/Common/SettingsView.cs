@@ -96,6 +96,7 @@ public class SettingsView : UIView
         BuildNewbieSection();
         BuildSupportSection();
         BuildScreenColumn(); // 창을 넓히고 닫기 버튼을 옮기므로, 닫기 버튼을 복사하는 줄들 뒤에 만든다
+        BuildRulesButton();  // 닫기 버튼의 자리가 정해진 뒤에, 그 옆에 만든다
     }
 
     public override void Open()
@@ -489,6 +490,63 @@ public class SettingsView : UIView
             Loc.Bind(quitLabel, "게임 종료");
         }
         SetOnClick(button, PressQuit);
+    }
+
+    // ───────────── 규칙 안내 버튼 (v1.4.1 7번) ─────────────
+    // 닫기 버튼을 복사해 그 옆에 둔다. 창을 키우지 않으려고 줄을 더하지 않고, 닫기 버튼 옆 자리를 쓴다.
+
+    private void BuildRulesButton()
+    {
+        var window = transform.Find("SettingsPopup/Window") as RectTransform;
+        if (window == null || confirmButton == null) return;
+        if (window.Find("RulesButton") != null) return; // 이미 만들었다
+
+        var close = (RectTransform)confirmButton.transform;
+        var button = Instantiate(confirmButton, window);
+        button.name = "RulesButton";
+        var rect = (RectTransform)button.transform;
+
+        // 닫기 버튼은 줄 폭만큼 넓어서 옆에 그냥 붙이면 겹치거나 창 밖으로 나간다. 버튼 폭을 나눠 쓴다.
+        const float gap = 12f;
+        float width = close.rect.width;
+        var quit = window.Find("QuitButton") as RectTransform;
+        if (quit != null)
+        {
+            // Windows: 닫기, 규칙 안내, 게임 종료 세 개를 같은 폭으로 가로로 나란히
+            float left = close.anchoredPosition.x - width * 0.5f;
+            float total = quit.anchoredPosition.x + width * 0.5f - left;
+            float each = (total - gap * 2f) / 3f;
+            PlaceButton(close, each, left + each * 0.5f);
+            PlaceButton(rect, each, left + each * 1.5f + gap);
+            PlaceButton(quit, each, left + each * 2.5f + gap * 2f);
+        }
+        else
+        {
+            // 웹: 닫기와 규칙 안내가 원래 닫기 버튼 자리를 반씩 나눠 쓴다
+            float each = (width - gap) * 0.5f;
+            float center = close.anchoredPosition.x;
+            PlaceButton(close, each, center - (each + gap) * 0.5f);
+            PlaceButton(rect, each, center + (each + gap) * 0.5f);
+        }
+
+        if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.Neutral;
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            label.color = UIPalette.Ink;
+            FitText(label);
+            Loc.Bind(label, "규칙 안내");
+        }
+
+        var shape = button.targetGraphic as Image;
+        SetOnClick(button, () => RulesGuidePopup.Show(shape, label));
+    }
+
+    // 버튼의 가로 폭과 가로 위치를 정한다. (세로 위치는 그대로)
+    private static void PlaceButton(RectTransform button, float width, float x)
+    {
+        button.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        button.anchoredPosition = new Vector2(x, button.anchoredPosition.y);
     }
 
     private void PressQuit()

@@ -679,3 +679,71 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 다시 보지 않기	Don't show again
 나중에	Later
 이메일 연결	Link email
+
+# ── 규칙 안내 (v1.4.1 7번, RulesGuidePopup, SettingsView) ──
+규칙 안내	Rules
+기본	Basics
+땅과 돈	Land & Money
+도움 장치	Assists
+게임 목표	Goal
+2~4명이 번갈아 주사위를 굴려 보드를 돌며 땅을 사고, 다른 사람에게서 통행료를 받아요.	2-4 players take turns rolling dice around the board, buying land and collecting tolls from the others.
+끝까지 살아남거나, 정해진 라운드가 끝났을 때 총자산이 가장 많으면 이겨요.	Win by being the last one standing, or by having the most total assets when the rounds run out.
+총자산은 현금과 가진 땅의 투자금을 더한 값이에요. 같으면 현금이 많은 사람이 앞서요.	Total assets are your cash plus the investment in your lands. If tied, the one with more cash ranks higher.
+내 차례	Your turn
+주사위를 굴려 이동하고, 도착한 칸에서 일이 벌어져요. 땅 구매, 건설, 인수 같은 선택은 제한 시간 안에 해야 해요.	Roll the dice and move, then something happens on the tile you land on. Choices like buying, building and takeovers must be made within the time limit.
+더블이 나오면 한 번 더 굴려요. 3번 연속 더블이면 이동하지 못하고 무인도로 가요.	Roll doubles to roll again. Three doubles in a row sends you to the island without moving.
+게임이 끝나는 때	When the game ends
+한 명만 남거나, 다음 라운드가 최대 라운드를 넘으면 끝나요.	It ends when only one player is left, or when the next round would pass the max rounds.
+방장은 대기방에서 인원, 봇 수, 초기 자금, 최대 라운드, 월급을 바꿀 수 있어요.	The host can change the player count, bots, starting cash, max rounds and salary in the waiting room.
+땅 사기와 짓기	Buying and building
+주인 없는 땅에 도착하면 땅값을 내고 살 수 있어요.	Land on an unowned property to buy it for its price.
+내 땅에 도착하면 땅, 별장, 빌딩, 호텔 순서로 한 단계씩 지을 수 있어요. 건설비는 올라가는 한 단계의 비용만 내요.	Land on your own property to build one level at a time: land, villa, building, hotel. You only pay for the one level you add.
+관광지는 건설할 수 없고 땅 기준 통행료를 받아요.	Tourist spots can't be built on and charge the base land toll.
+같은 줄의 관광지를 가진 사람은, 그 줄에 있는 자기 땅의 통행료를 1.5배로 받아요.	If you own the tourist spot on a side, tolls on your other properties on that side are 1.5x.
+통행료와 인수	Tolls and takeovers
+남의 땅에 도착하면 주인에게 통행료를 내요. 지은 단계가 높을수록 비싸요.	Land on someone else's property and you pay the owner a toll. Higher levels cost more.
+통행료를 내고도 현금이 인수가 이상이면 그 땅을 인수할 수 있어요. 건물은 그대로 남아요.	If you still have at least the takeover price after paying the toll, you can take over the property. Buildings stay.
+투자금은 땅값에 지금 단계까지 지은 건물 비용을 더한 값이에요. 인수가는 투자금의 200%예요.	Investment is the land price plus the building costs so far. The takeover price is 200% of it.
+돈이 모자랄 때	When you're short of money
+현금이 통행료보다 적으면 땅을 팔아서 메워요. 매각가는 투자금의 50%예요.	If your cash is below the toll, sell lands to cover it. The sale price is 50% of the investment.
+땅을 전부 팔아도 모자라면 파산해요. 재산은 땅 주인에게 넘어가고, 땅은 주인 없는 땅으로 돌아가요.	If selling everything still isn't enough, you go bankrupt. Your assets go to the land's owner and your lands become unowned.
+내 차례에는 상단바의 파산 신청 버튼으로 스스로 파산할 수도 있어요. 이때 재산은 은행으로 가요.	On your turn you can declare bankruptcy with the button in the top bar. Your assets go to the bank.
+파산한 사람은 게임이 끝날 때까지 지켜볼 수 있어요.	Bankrupt players can keep watching until the game ends.
+출발과 월급	Start and salary
+출발 칸을 지나가거나 도착하면 월급을 받아요. 세계여행으로 이동하다 지나가도 받아요.	Pass or land on Start to get your salary. Passing it during a World Tour trip counts too.
+무인도로 가거나 뒤로 가는 카드로 움직일 때는 월급을 받지 못해요.	You don't get salary when sent to the island or moved backward by a card.
+도착하면 3턴 동안 영업정지예요. 그 사이 더블이 나오면 풀려나고, 그 더블만큼 이동해요.	You're stuck for 3 turns. Roll doubles to get free and move by that roll.
+더블이 아니면 이동하지 못하고 남은 턴이 하나씩 줄어요.	Without doubles you stay put and the remaining turns count down.
+탈출권이 있으면 바로 빠져나올 수 있어요.	An escape ticket lets you leave right away.
+도착하면 다음 차례에 가고 싶은 칸을 골라 이동해요. 세계여행 칸은 고를 수 없어요.	Land here and pick any tile to travel to on your next turn. The World Tour tile itself can't be chosen.
+세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요.	After arriving by World Tour, your turn ends even if you rolled doubles.
+세금과 기부금	Taxes and donations
+세무조사 칸에 도착하면 세금 100,000원을 내요. 현금이 모자라면 가진 만큼만 내요.	Land on the tax audit tile to pay 100,000 in tax. If you're short, you pay what you have.
+낸 세금은 적립금으로 쌓이고, 기부금 수령 칸에 도착한 사람이 쌓인 돈을 전부 받아요.	Paid taxes pile up as a fund, and whoever lands on the Collect donations tile takes it all.
+기부금 납부 칸에 도착하면 기부금을 내요.	Land on the Donate tile to make a donation.
+황금열쇠 칸	Golden Key tile
+도착하면 카드를 한 장 뽑아요. 카드는 매번 전체에서 무작위로 나와요.	Land here to draw a card. Each card is picked at random from the whole deck.
+바로 쓰이는 카드	Instant cards
+돈을 받거나 내고, 칸을 이동하고, 무인도로 가기도 해요.	You may gain or lose money, move to another tile, or get sent to the island.
+다른 사람 모두와 돈을 주고받거나, 내 건물 수만큼 수리비를 내기도 해요.	You may trade money with everyone else, or pay repair costs for each of your buildings.
+무작위 상대와 위치를 바꾸거나, 내 땅 하나의 다음 통행료를 2배로 만드는 카드도 있어요.	Some cards swap places with a random opponent, or double the next toll on one of your lands.
+들고 있다 쓰는 카드	Held cards
+프리패스: 통행료를 면제받아요.	Free Pass: skip paying a toll.
+반값 쿠폰: 통행료를 반값만 내요.	Half-price Coupon: pay half a toll.
+구조 헬기: 무인도에서 탈출해요.	Rescue Chopper: escape the island.
+경영권 방어: 내 땅을 인수당하지 않아요.	Takeover Shield: your land can't be taken over.
+공사 할인권: 건설비를 50% 깎아 줘요.	Build Discount: 50% off construction.
+성과급: 월급을 2배로 받아요. 자동으로 쓰여요.	Bonus: double salary. It's used automatically.
+같은 카드를 이미 들고 있으면 새로 뽑은 카드는 버려져요.	If you already hold the same card, the new one is discarded.
+순위 보정	Catch-up balance
+1등과 꼴찌의 격차가 크게 벌어지면, 판이 한쪽으로 기울지 않게 도와줘요.	When the gap between first and last grows large, the game helps keep things from tipping.
+1등은 주사위와 황금열쇠에서 불리해지고, 꼴찌는 유리해져요.	The leader gets worse dice and cards, while the player in last gets better ones.
+봇이 사람보다 앞서 있으면 봇의 판단이 약해져요.	If a bot is ahead of the humans, its decisions get weaker.
+설정창에서 켜면 황금열쇠에서 무인도가 빠지고 더블이 더 잘 나와요. 3번 연속 더블이어도 무인도에 가지 않아요.	Turn it on in Settings: no island cards, doubles come up more, and three doubles in a row won't send you to the island.
+대신 땅 매각과 세계여행 목적지는 자동으로 정해져요.	In return, selling lands and World Tour destinations are chosen automatically.
+뉴비 옵션을 켜고 이겨도 승리로 세요.	Wins with Beginner Mode on still count as wins.
+제한 시간과 자리 비움	Time limit and away
+내 차례에는 1분 안에 선택해야 해요. 시간이 지나면 대신 진행하고 자리 비움으로 표시돼요.	You have about a minute per choice. When time runs out, the game plays for you and marks you away.
+자리 비움 중에는 8초만 기다려요. 직접 선택하거나 다시 접속하면 풀려요.	While away, the game waits only 8 seconds. Make a choice yourself or reconnect to come back.
+상단바의 자리 비움 버튼을 누르면 바로 자리 비움이 돼요. 다시 누르면 돌아와요.	Press the away button in the top bar to go away at once. Press it again to return.
+연결이 끊긴 사람은 바로 자리 비움으로 표시되고, 다시 접속하면 이어서 할 수 있어요.	Disconnected players are marked away right away and can pick up again when they reconnect.
