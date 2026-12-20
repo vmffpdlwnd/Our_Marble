@@ -119,6 +119,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>내가 하던 게임 방을 계정에 기억하는 쪽 (v1.3.3 접속 규칙 2). 다른 기기에서도 이어하기가 보이고, 그 게임이 끝나기 전에는 다른 게임에 못 들어간다</summary>
     public PlayingRoom Playing { get; private set; }
 
+    /// <summary>업적 진행도를 계정(PlayFab 플레이어 데이터)에 저장하고 불러오는 쪽 (v1.4.1 8번). 게임 결과 창이 한 판을 알린다</summary>
+    public AchievementService Achievements { get; private set; }
+
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
 
@@ -156,6 +159,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Profile = new PlayFabProfile(Identity, Add);
         Device = new LoginDevice(Identity, Add);
         Playing = new PlayingRoom(Identity, Add);
+        Achievements = new AchievementService(Identity, Add);
+        Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -164,6 +169,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Profile.ResetForAccountChange();
             Device.NewLogin();
             Playing.NewLogin();
+            Achievements.NewLogin(); // 이전 계정의 진행도가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
@@ -321,6 +327,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         // 접속 규칙 2 (v1.3.3): 내가 하던 게임 방을 계정에서 읽는다. 방 목록의 "이어하기"와 다른 게임 막기가 이 값을 본다.
         // 방 목록보다 먼저 읽어야 첫 목록부터 이어하기가 보인다. 읽지 못하면 지금 값을 그대로 쓴다.
         await Playing.LoadAsync();
+
+        // 업적 진행도(v1.4.1 8번)를 계정에서 읽는다. 읽지 못해도 접속은 계속한다. (게임 결과 창이 뜰 때 한 번 더 읽어 본다)
+        await Achievements.LoadAsync();
 
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)

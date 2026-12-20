@@ -747,3 +747,12 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 자리 비움 중에는 8초만 기다려요. 직접 선택하거나 다시 접속하면 풀려요.	While away, the game waits only 8 seconds. Make a choice yourself or reconnect to come back.
 상단바의 자리 비움 버튼을 누르면 바로 자리 비움이 돼요. 다시 누르면 돌아와요.	Press the away button in the top bar to go away at once. Press it again to return.
 연결이 끊긴 사람은 바로 자리 비움으로 표시되고, 다시 접속하면 이어서 할 수 있어요.	Disconnected players are marked away right away and can pick up again when they reconnect.
+
+# ── 업적 (v1.4.1 8번, AchievementRules, AchievementToast) ──
+업적 달성: {0}	Achievement unlocked: {0}
+첫 판 끝내기	First Game
+게임을 한 판 끝까지 해요	Play a game to the end
+첫 승리	First Win
+게임에서 이겨요	Win a game
+다섯 판 끝내기	Five Games
+게임을 다섯 판 끝까지 해요	Play five games to the end
