@@ -96,6 +96,7 @@ public class SettingsView : UIView
         BuildNewbieSection();
         BuildSupportSection();
         BuildScreenColumn(); // 창을 넓히고 닫기 버튼을 옮기므로, 닫기 버튼을 복사하는 줄들 뒤에 만든다
+        BuildRulesButton();  // 닫기 버튼의 자리가 정해진 뒤에, 그 옆에 만든다
     }
 
     public override void Open()
@@ -489,6 +490,46 @@ public class SettingsView : UIView
             Loc.Bind(quitLabel, "게임 종료");
         }
         SetOnClick(button, PressQuit);
+    }
+
+    // ───────────── 규칙 안내 버튼 (v1.4.1 7번) ─────────────
+    // 닫기 버튼을 복사해 그 옆에 둔다. 창을 키우지 않으려고 줄을 더하지 않고, 닫기 버튼 옆 자리를 쓴다.
+
+    private void BuildRulesButton()
+    {
+        var window = transform.Find("SettingsPopup/Window") as RectTransform;
+        if (window == null || confirmButton == null) return;
+        if (window.Find("RulesButton") != null) return; // 이미 만들었다
+
+        var close = (RectTransform)confirmButton.transform;
+        var button = Instantiate(confirmButton, window);
+        button.name = "RulesButton";
+        var rect = (RectTransform)button.transform;
+
+        if (window.Find("QuitButton") != null)
+        {
+            // Windows: 닫기(왼쪽 열)와 게임 종료(오른쪽 열) 사이 가운데
+            rect.anchoredPosition = close.anchoredPosition + new Vector2(ColumnStep * 0.5f, 0f);
+        }
+        else
+        {
+            // 웹: 닫기 버튼 가운데 놓여 있으므로, 둘을 좌우로 벌려 나란히 놓는다
+            float half = Mathf.Max(close.rect.width, 160f) * 0.5f + 12f;
+            rect.anchoredPosition = close.anchoredPosition + new Vector2(half, 0f);
+            close.anchoredPosition += new Vector2(-half, 0f);
+        }
+
+        if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.Neutral;
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            label.color = UIPalette.Ink;
+            FitText(label);
+            Loc.Bind(label, "규칙 안내");
+        }
+
+        var shape = button.targetGraphic as Image;
+        SetOnClick(button, () => RulesGuidePopup.Show(shape, label));
     }
 
     private void PressQuit()
