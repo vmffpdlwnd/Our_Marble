@@ -96,7 +96,8 @@ public class VoicePanel : MonoBehaviour
             label.color = !voice.Joined ? UIPalette.Ink : voice.MicOn ? Color.white : UIPalette.RedText;
         }
 
-        // 옆 버튼과 같은 크기로, 화면의 왼쪽 절반에 있으면 오른쪽에, 아니면 왼쪽에 붙는다
+        // 옆 버튼과 같은 크기로, 화면 가운데에서 먼 쪽(바깥)에 붙는다. 가운데에는 주사위 버튼이 있어서 안쪽에 두면 가린다.
+        // 바깥이 화면 밖으로 나가면 반대쪽에 붙는다
         private void Follow()
         {
             var rect = (RectTransform)transform;
@@ -104,8 +105,22 @@ public class VoicePanel : MonoBehaviour
             rect.anchorMax = beside.anchorMax;
             rect.pivot = beside.pivot;
             rect.sizeDelta = beside.sizeDelta;
-            float side = beside.position.x < Screen.width * 0.5f ? 1f : -1f;
+
+            float outward = beside.position.x < Screen.width * 0.5f ? -1f : 1f;
+            PlaceBeside(rect, outward);
+            if (!InsideScreen(rect)) PlaceBeside(rect, -outward);
+        }
+
+        private void PlaceBeside(RectTransform rect, float side)
+        {
             rect.anchoredPosition = beside.anchoredPosition + new Vector2(side * (beside.rect.width + Gap), 0f);
+        }
+
+        private static bool InsideScreen(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return corners[0].x >= 0f && corners[2].x <= Screen.width;
         }
     }
 
