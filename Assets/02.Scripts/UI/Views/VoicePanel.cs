@@ -44,34 +44,46 @@ public class VoicePanel : MonoBehaviour
 
     // ───────────── 음성 버튼 ─────────────
 
-    /// <summary>parent에 "음성" 버튼을 만든다. 위치와 크기는 부르는 쪽이 정하거나, beside를 주면 그 버튼 옆에 따라다닌다.</summary>
+    private const float IconInset = 0.2f; // 버튼 안에서 아이콘을 안쪽으로 들이는 비율(한쪽)
+
+    /// <summary>parent에 마이크 아이콘 버튼을 만든다. 위치와 크기는 부르는 쪽이 정하거나, beside를 주면 그 버튼의 높이를 한 변으로 하는 정사각형이 되어 맞은편에 따라다닌다.</summary>
     public static Button CreateOpenButton(Transform parent, Image shapeSource, TMP_Text fontSource, RectTransform beside = null)
     {
         ReportPopup.BorrowStyle(shapeSource, fontSource);
         Button button = ReportPopup.CreateButton(parent, "VoiceButton", "음성", UIPalette.Neutral, UIPalette.Ink, 24f);
+        Transform label = button.transform.Find("Label");
+        if (label != null) Destroy(label.gameObject); // 글자 대신 아이콘을 쓴다
+
+        RectTransform iconRect = ReportPopup.NewRect("Icon", button.transform);
+        iconRect.anchorMin = new Vector2(IconInset, IconInset);
+        iconRect.anchorMax = new Vector2(1f - IconInset, 1f - IconInset);
+        iconRect.offsetMin = iconRect.offsetMax = Vector2.zero;
+        var icon = iconRect.gameObject.AddComponent<Image>();
+        icon.preserveAspect = true;
+        icon.raycastTarget = false; // 누르는 것은 버튼 바탕이 받는다
+
         var layout = button.gameObject.AddComponent<LayoutElement>(); // 부모가 자동 배치를 해도 끼어들지 않게
         layout.ignoreLayout = true;
         button.onClick.AddListener(Open);
-        button.gameObject.AddComponent<OpenButton>().Init(button, beside);
+        button.gameObject.AddComponent<OpenButton>().Init(button, icon, beside);
         return button;
     }
 
     // 음성을 쓸 수 있는지와 지금 상태를 버튼에 보여 준다. 끄면 다시 켤 수 없어서 CanvasGroup으로 숨긴다
+    // 상태: 참여 전(회색, 마이크) / 마이크 켜짐(민트, 흰 마이크) / 마이크 꺼짐(연한 빨강, 사선 마이크)
     private class OpenButton : MonoBehaviour
     {
-        private const float Gap = 8f;
-
         private CanvasGroup group;
         private Image background;
-        private TMP_Text label;
+        private Image icon;
         private RectTransform beside;
-        private string shown;
+        private int shown = -1;
 
-        public void Init(Button button, RectTransform besideButton)
+        public void Init(Button button, Image iconImage, RectTransform besideButton)
         {
             group = gameObject.AddComponent<CanvasGroup>();
             background = button.GetComponent<Image>();
-            label = button.GetComponentInChildren<TMP_Text>();
+            icon = iconImage;
             beside = besideButton;
             Refresh();
         }
@@ -88,39 +100,31 @@ public class VoicePanel : MonoBehaviour
 
             if (beside != null) Follow();
 
-            string text = !voice.Joined ? "음성" : voice.MicOn ? "음성 켜짐" : "마이크 꺼짐";
-            if (text == shown) return;
-            shown = text;
-            Loc.Bind(label, text);
-            background.color = !voice.Joined ? UIPalette.Neutral : voice.MicOn ? UIPalette.Mint : UIPalette.RedBg;
-            label.color = !voice.Joined ? UIPalette.Ink : voice.MicOn ? Color.white : UIPalette.RedText;
+            int state = !voice.Joined ? 0 : voice.MicOn ? 1 : 2;
+            if (state == shown) return;
+            shown = state;
+            icon.sprite = MicIcon.Get(state == 2);
+            background.color = state == 0 ? UIPalette.Neutral : state == 1 ? UIPalette.Mint : UIPalette.RedBg;
+            icon.color = state == 0 ? UIPalette.Ink : state == 1 ? Color.white : UIPalette.RedText;
         }
 
-        // 옆 버튼과 같은 크기로, 화면 가운데에서 먼 쪽(바깥)에 붙는다. 가운데에는 주사위 버튼이 있어서 안쪽에 두면 가린다.
-        // 바깥이 화면 밖으로 나가면 반대쪽에 붙는다
+        // 옆 버튼의 높이를 한 변으로 하는 정사각형으로, 화면 가운데를 기준으로 옆 버튼의 맞은편(거울처럼 반대쪽)에 둔다.
+        // 게임 화면에서는 채팅 버튼이 주사위 버튼 왼쪽 틈에 있고, 안쪽에 두면 주사위 버튼을, 바깥쪽에 두면 플레이어 카드를 가려서 주사위 버튼 오른쪽 틈을 쓴다.
+        // 가운데(중심) 점으로 맞추므로 옆 버튼과 폭이 달라도 화면 가운데에서 같은 거리에 놓인다.
         private void Follow()
         {
             var rect = (RectTransform)transform;
             rect.anchorMin = beside.anchorMin;
             rect.anchorMax = beside.anchorMax;
             rect.pivot = beside.pivot;
-            rect.sizeDelta = beside.sizeDelta;
+            float side = beside.rect.height;
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, side);
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, side);
 
-            float outward = beside.position.x < Screen.width * 0.5f ? -1f : 1f;
-            PlaceBeside(rect, outward);
-            if (!InsideScreen(rect)) PlaceBeside(rect, -outward);
-        }
-
-        private void PlaceBeside(RectTransform rect, float side)
-        {
-            rect.anchoredPosition = beside.anchoredPosition + new Vector2(side * (beside.rect.width + Gap), 0f);
-        }
-
-        private static bool InsideScreen(RectTransform rect)
-        {
-            var corners = new Vector3[4];
-            rect.GetWorldCorners(corners);
-            return corners[0].x >= 0f && corners[2].x <= Screen.width;
+            Vector3 besideCenter = beside.TransformPoint(beside.rect.center);
+            Vector3 target = new Vector3(Screen.width - besideCenter.x, besideCenter.y, besideCenter.z);
+            Vector3 centerOffset = rect.TransformPoint(rect.rect.center) - rect.position;
+            rect.position = target - centerOffset;
         }
     }
 

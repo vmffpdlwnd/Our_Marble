@@ -303,7 +303,6 @@ public class RoomSetupView : UIView
     // ───────────── 음성 버튼 (v1.4.1) ─────────────
     // 방 코드 칩 왼쪽에 둔다. 방 코드가 있는 온라인 방에서만 만들고, 음성을 쓸 수 없으면 버튼이 스스로 숨는다.
 
-    private const float VoiceButtonWidth = 150f;
     private Button voiceButton;
 
     private void EnsureVoiceButton()
@@ -317,7 +316,7 @@ public class RoomSetupView : UIView
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
         var chip = (RectTransform)codeChip.transform;
         rect.anchoredPosition = chip.anchoredPosition + new Vector2(-chip.sizeDelta.x - SettingsButtonGap, 0f);
-        rect.sizeDelta = new Vector2(VoiceButtonWidth, SettingsButtonSize);
+        rect.sizeDelta = new Vector2(SettingsButtonSize, SettingsButtonSize); // 아이콘 버튼이라 정사각형
     }
 
     // ───────────── 설정 버튼 (v1.3) ─────────────
