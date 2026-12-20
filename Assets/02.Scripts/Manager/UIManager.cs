@@ -1468,6 +1468,15 @@ public class UIManager : MonoBehaviour
         if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id) && GameRecord.IsRecorded(ranked))
             GameRecord.Report(winner != null && winner.PlayerId == LocalPlayer.Id);
 
+        // 업적 (v1.4.1 8번): 이 PC의 사람이 이 게임에 있었고 잠수로 탈주 처리되지 않았으면 한 판을 끝낸 것으로 센다. 승자이면 승리도 센다.
+        // 전적과 달리 봇전도 센다. (처음 하는 사람이 혼자 해 보는 판도 첫 판이다)
+        if (ranked.Exists(p => p.PlayerId == LocalPlayer.Id) && !deserted.Contains(LocalPlayer.Id))
+        {
+            PhotonConnection photon = PhotonConnection.Instance;
+            int serial = photon.LobbyBridge.IsActive ? photon.GameBridge.GameSerial : 0; // 혼자 하기에서는 판 번호가 늘지 않아 구분하지 않는다
+            photon.Achievements.ReportGame(winner != null && winner.PlayerId == LocalPlayer.Id, serial);
+        }
+
         // 맞대조: 내 화면의 승자를 서버에 보낸다. 방장의 결과와 맞대 본 뒤에 기록된다 (v1.3.3 9번)
         GameReport.SendMyResult(state, winner);
 
