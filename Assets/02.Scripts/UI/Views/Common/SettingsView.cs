@@ -506,17 +506,27 @@ public class SettingsView : UIView
         button.name = "RulesButton";
         var rect = (RectTransform)button.transform;
 
-        if (window.Find("QuitButton") != null)
+        // 닫기 버튼은 줄 폭만큼 넓어서 옆에 그냥 붙이면 겹치거나 창 밖으로 나간다. 버튼 폭을 나눠 쓴다.
+        const float gap = 12f;
+        float width = close.rect.width;
+        var quit = window.Find("QuitButton") as RectTransform;
+        if (quit != null)
         {
-            // Windows: 닫기(왼쪽 열)와 게임 종료(오른쪽 열) 사이 가운데
-            rect.anchoredPosition = close.anchoredPosition + new Vector2(ColumnStep * 0.5f, 0f);
+            // Windows: 닫기, 규칙 안내, 게임 종료 세 개를 같은 폭으로 가로로 나란히
+            float left = close.anchoredPosition.x - width * 0.5f;
+            float total = quit.anchoredPosition.x + width * 0.5f - left;
+            float each = (total - gap * 2f) / 3f;
+            PlaceButton(close, each, left + each * 0.5f);
+            PlaceButton(rect, each, left + each * 1.5f + gap);
+            PlaceButton(quit, each, left + each * 2.5f + gap * 2f);
         }
         else
         {
-            // 웹: 닫기 버튼 가운데 놓여 있으므로, 둘을 좌우로 벌려 나란히 놓는다
-            float half = Mathf.Max(close.rect.width, 160f) * 0.5f + 12f;
-            rect.anchoredPosition = close.anchoredPosition + new Vector2(half, 0f);
-            close.anchoredPosition += new Vector2(-half, 0f);
+            // 웹: 닫기와 규칙 안내가 원래 닫기 버튼 자리를 반씩 나눠 쓴다
+            float each = (width - gap) * 0.5f;
+            float center = close.anchoredPosition.x;
+            PlaceButton(close, each, center - (each + gap) * 0.5f);
+            PlaceButton(rect, each, center + (each + gap) * 0.5f);
         }
 
         if (button.targetGraphic != null) button.targetGraphic.color = UIPalette.Neutral;
@@ -530,6 +540,13 @@ public class SettingsView : UIView
 
         var shape = button.targetGraphic as Image;
         SetOnClick(button, () => RulesGuidePopup.Show(shape, label));
+    }
+
+    // 버튼의 가로 폭과 가로 위치를 정한다. (세로 위치는 그대로)
+    private static void PlaceButton(RectTransform button, float width, float x)
+    {
+        button.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        button.anchoredPosition = new Vector2(x, button.anchoredPosition.y);
     }
 
     private void PressQuit()
