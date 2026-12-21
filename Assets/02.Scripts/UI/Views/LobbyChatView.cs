@@ -397,6 +397,11 @@ public class LobbyChatView : MonoBehaviour
         // 로비 채팅은 플레이어 색이 없어서 닉네임과 보낸 시각만 붙인다
         string time = Loc.T("{0}시{1}분", message.Time.ToString("HH"), message.Time.ToString("mm"));
         nameText.text = $"{Escape(message.Sender)}  <size=80%>{time}</size>";
+
+        // 다른 사람의 이름을 누르면 플레이어 정보 창 (v1.4.1 9번)
+        string account = message.AccountId, sender = message.Sender;
+        PlayerInfoPopup.SetClick(nameText, message.IsLocal || string.IsNullOrEmpty(account) ? (System.Action)null
+            : () => PlayerInfoPopup.ShowAccount(account, sender, bubbleImage, nameText));
         bodyText.text = message.Text;
         bodyText.richText = false;
 

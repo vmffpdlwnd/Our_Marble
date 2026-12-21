@@ -35,6 +35,7 @@ public class RoomSetupView : UIView
         public bool IsBot;   // 봇이면 준비 대신 "봇" 표시를 단다
         public bool IsReady;
         public Action OnReport; // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
+        public Action OnOpenInfo; // 초상화나 이름을 눌렀을 때 플레이어 정보 (v1.4.1 9번). null이면 누를 수 없음 (자기 자신, 봇)
     }
 
     /// <summary>방장이 정하는 게임 설정 한 묶음. 적용 버튼을 누르면 이 묶음 전체가 한 번에 전달된다.</summary>
@@ -763,6 +764,8 @@ public class RoomSetupView : UIView
 
         SetActive(r.hostBadge, !slot.IsEmpty && slot.IsHost);
         SetReportButton(r, slot.IsEmpty ? null : slot.OnReport);
+        PlayerInfoPopup.SetClick(r.portraitImage, slot.IsEmpty ? null : slot.OnOpenInfo); // 플레이어 정보 (v1.4.1 9번)
+        PlayerInfoPopup.SetClick(r.nicknameText, slot.IsEmpty ? null : slot.OnOpenInfo);
 
         // 방장은 준비 표시가 없다. 봇은 항상 준비된 상태라 준비 대신 "봇" 표시를 단다
         bool showReady = !slot.IsEmpty && !slot.IsHost;
@@ -963,11 +966,18 @@ public class RoomSetupView : UIView
         row.GetComponent<HorizontalLayoutGroup>().childAlignment = message.IsLocal ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
 
         var bubble = row.Find("Bubble");
-        bubble.GetComponent<Image>().color = message.IsLocal ? UIPalette.ReadyBg : ChatOtherBg;
+        Image bubbleImage = bubble.GetComponent<Image>();
+        bubbleImage.color = message.IsLocal ? UIPalette.ReadyBg : ChatOtherBg;
         var nameText = bubble.Find("Name").GetComponent<TMP_Text>();
         var bodyText = bubble.Find("Body").GetComponent<TMP_Text>();
         string time = Loc.T("{0}시{1}분", message.Time.ToString("HH"), message.Time.ToString("mm"));
         nameText.text = $"<color={UIPalette.Hex(UIPalette.PlayerColor(message.ColorIndex))}>●</color> {Escape(message.Sender)}  <size=80%>{time}</size>";
+
+        // 다른 사람의 이름을 누르면 플레이어 정보 창 (v1.4.1 9번)
+        long senderId = message.PlayerId;
+        string sender = message.Sender;
+        PlayerInfoPopup.SetClick(nameText, message.IsLocal || senderId == 0 ? null
+            : (Action)(() => PlayerInfoPopup.ShowRoomPlayer(senderId, sender, bubbleImage, nameText)));
         bodyText.text = message.Text;
         bodyText.richText = false;
 

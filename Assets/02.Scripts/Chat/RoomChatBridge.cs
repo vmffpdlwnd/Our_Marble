@@ -43,6 +43,7 @@ public static class RoomChatBridge
             ColorIndex = colorIndex,
             Text = content,
             IsLocal = playerId == LocalPlayer.Id,
+            PlayerId = playerId, // 이름을 누르면 플레이어 정보 (v1.4.1 9번)
         });
     }
 

@@ -10,6 +10,7 @@ public struct ChatMessage
     public bool IsLocal;      // 내가 보낸 메시지인지
     public DateTime Time;     // 보낸 시각
     public string AccountId;  // 보낸 사람의 계정 번호(PlayFab ID). 로비 채팅만 있고 방 채팅은 비어 있다 (채팅 신고에 쓴다)
+    public long PlayerId;     // 방 채팅에서 보낸 사람의 게임 번호. 로비 채팅은 0 (이름을 누르면 플레이어 정보, v1.4.1 9번)
 }
 
 /// <summary>

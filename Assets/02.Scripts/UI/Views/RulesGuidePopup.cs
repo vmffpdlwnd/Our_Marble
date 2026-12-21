@@ -19,6 +19,11 @@ public class RulesGuidePopup : MonoBehaviour
 
     private static RulesGuidePopup instance;
 
+    /// <summary>새로 시작한 사람이 처음 로비에 들어오면 이 창을 한 번 연다 (v1.4.1 9번). 타이틀이 켜고 로비가 열면서 지운다</summary>
+    public const string OpenOnFirstLobbyKey = "RulesGuide.OpenOnFirstLobby";
+
+    public static bool IsOpen => instance != null && instance.gameObject.activeSelf;
+
     private RectTransform content;
     private ScrollRect scroll;
     private Button[] tabButtons;

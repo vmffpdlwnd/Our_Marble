@@ -791,3 +791,21 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 닉네임을 바꿨어요	Nickname changed
 닉네임을 바꿨어요. 서버 저장은 다음 접속 때 다시 해 볼게요	Nickname changed. We'll try saving it to the server again next time you connect
 {0}님, 어서 오세요	Welcome, {0}
+
+# ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
+플레이어 정보	Player Info
+이 플레이어의 정보는 지금 볼 수 없어요	This player's info isn't available right now
+차단	Block
+친구 삭제	Remove friend
+차단 해제	Unblock
+차단한 사람이에요	You've blocked this player
+친구예요	Friend
+친구에서 삭제했어요	Removed from friends
+친구로 추가했어요	Added as a friend
+차단을 먼저 풀어 주세요	Unblock this player first
+친구는 100명까지 추가할 수 있어요	You can have up to 100 friends
+이 플레이어는 친구로 추가할 수 없어요	You can't add this player as a friend
+차단을 풀었어요	Unblocked
+차단했어요. 내 정보의 친구 탭에서 풀 수 있어요	Blocked. You can unblock them in My Info > Friends
+차단은 100명까지 할 수 있어요	You can block up to 100 players
+이 플레이어는 차단할 수 없어요	You can't block this player

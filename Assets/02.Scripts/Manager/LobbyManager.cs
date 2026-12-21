@@ -542,6 +542,7 @@ public class LobbyManager : MonoBehaviour
         PollConnection();
         PollUpdateNotice();
         PollEmailNotice();
+        PollFirstRulesGuide();
         PollNotice();
         PollRecord();
         PollResultHold();
@@ -550,6 +551,7 @@ public class LobbyManager : MonoBehaviour
         if (settingsView.IsOpen) return; // 설정 창은 닫기 버튼으로만 닫는다
         if (roomSetup != null && roomSetup.IsOpen) return; // 방 안에서는 X 버튼으로만 나간다
         if (joinByCode != null && joinByCode.IsOpen) joinByCode.Close();
+        else if (PlayerInfoPopup.IsOpen) PlayerInfoPopup.Hide(); // 플레이어 정보 창 (v1.4.1 9번)
         else if (MyInfoPopup.IsOpen) MyInfoPopup.Hide(); // 내 정보 창 (v1.4.1 9번)
         else if (createPopup.IsOpen) createPopup.Close();
         else if (selectedId != null) Deselect();
@@ -915,13 +917,29 @@ public class LobbyManager : MonoBehaviour
 
     // 이메일과 전적을 서버에서 받는 때가 정해져 있지 않아서 매 프레임 본다.
     // 로비 목록에서 다른 창 없이 온라인일 때만 띄운다 (대기방에서 띄우면 가입하러 가다가 방을 나가게 된다)
+    // 새로 시작한 사람이 처음 로비에 들어오면 규칙 안내를 한 번 연다 (v1.4.1 9번). 타이틀이 처음 닉네임을 정할 때 표시를 남긴다.
+    // 로비 목록에서 다른 창 없이 쓸 수 있을 때만 연다 (대기방이나 다른 창 위에 겹치지 않게)
+    private void PollFirstRulesGuide()
+    {
+        if (PlayerPrefs.GetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 0) != 1) return;
+        if (!IsUsable || inRoom || Busy) return;
+        if (settingsView.IsOpen || createPopup.IsOpen) return;
+        if (roomSetup != null && roomSetup.IsOpen) return;
+        if (joinByCode != null && joinByCode.IsOpen) return;
+        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen) return;
+
+        PlayerPrefs.DeleteKey(RulesGuidePopup.OpenOnFirstLobbyKey);
+        PlayerPrefs.Save();
+        RulesGuidePopup.Show(refreshButton != null ? refreshButton.image : null, nicknameText);
+    }
+
     private void PollEmailNotice()
     {
         if (emailNoticeShown || connectionText == null || connection != ConnectionState.Connected || inRoom || Busy) return;
         if (settingsView.IsOpen || createPopup.IsOpen) return;
         if (roomSetup != null && roomSetup.IsOpen) return;
         if (joinByCode != null && joinByCode.IsOpen) return;
-        if (MyInfoPopup.IsOpen) return; // 내 정보 창이 열려 있으면 기다린다 (v1.4.1 9번)
+        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen || RulesGuidePopup.IsOpen) return; // 다른 창이 열려 있으면 기다린다 (v1.4.1 9번)
 
         PhotonConnection photon = PhotonConnection.Instance;
         if (photon == null) return;
@@ -1184,6 +1202,9 @@ public class LobbyManager : MonoBehaviour
                     IsBot = p.bot,
                     IsReady = pHost || p.ready || p.bot, // 봇은 항상 준비된 상태
                     OnReport = p.bot || p.playerId == MyPlayerId ? (Action)null : () => ReportPopup.Request(p.playerId, p.nickname),
+                    // 초상화나 이름을 누르면 플레이어 정보 (v1.4.1 9번)
+                    OnOpenInfo = p.bot || p.playerId == MyPlayerId ? (Action)null
+                        : () => PlayerInfoPopup.ShowRoomPlayer(p.playerId, p.nickname, refreshButton != null ? refreshButton.image : null, nicknameText),
                 });
             }
 
