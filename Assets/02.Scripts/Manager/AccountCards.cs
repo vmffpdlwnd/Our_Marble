@@ -28,7 +28,10 @@ public class AccountCards : MonoBehaviour
 {
     private const string SavedEmailKey = "Login.SavedEmail";
     private const string SaveEmailKey = "Login.SaveEmail";
-    private const string SavedNicknameKey = "Title.SavedNickname"; // TitleManager와 같은 키
+    private const string SavedNicknameKey = TitleManager.SavedNicknameKey;
+
+    /// <summary>이메일로 로그인해서 그 계정의 닉네임을 저장했다. 타이틀이 닉네임 칸과 인사를 다시 그린다 (v1.4.1 9번)</summary>
+    public event System.Action NicknameLoaded;
     private const float EntryButtonWidth = 480f; // 타이틀 카드의 링크 버튼 폭. 입력칸과 같게 한다
     private const int EmailMaxChars = 26;        // 로그아웃 버튼에 보여 줄 이메일의 최대 글자 수
 
@@ -476,6 +479,7 @@ public class AccountCards : MonoBehaviour
             {
                 PlayerPrefs.SetString(SavedNicknameKey, nickname);
                 titleNicknameInput.SetTextWithoutNotify(nickname);
+                NicknameLoaded?.Invoke();
             }
 
             passwordInput.SetTextWithoutNotify("");

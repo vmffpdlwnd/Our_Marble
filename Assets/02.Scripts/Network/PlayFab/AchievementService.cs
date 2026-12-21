@@ -42,6 +42,9 @@ public class AchievementService
 
     public bool IsUnlocked(AchievementDef def) => AchievementRules.IsUnlocked(progress, def);
 
+    /// <summary>이번 로그인에서 계정의 진행도를 읽었는지. 내 정보 창의 업적 목록이 본다 (v1.4.1 9번)</summary>
+    public bool Loaded => loaded;
+
     /// <summary>새 로그인으로 본다. 로그인 화면이 뜰 때와 계정이 바뀌었을 때 부른다. 다음 로비 연결 때 계정에서 다시 읽는다.</summary>
     public void NewLogin()
     {

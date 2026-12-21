@@ -176,7 +176,6 @@ public class LobbyManager : MonoBehaviour
     private TMP_Text recordText; // 전적 칸 (ProfileCard/RecordCard/RecordText). 씬에 없으면 null이고 건너뛴다
     private Button profilePortraitButton;
     private Image profilePortraitImage;
-    private PortraitPickerView portraitPicker;
     private Button quickStartButton, createRoomButton;
     private Button joinByCodeButton;      // 코드로 입장 (SidePanel/JoinByCodeButton). 씬에 없으면 건너뛴다
     private JoinByCodePopup joinByCode;   // 방 코드를 넣는 창 (Canvas_Password를 방 코드 입력 창으로 쓴다)
@@ -414,8 +413,6 @@ public class LobbyManager : MonoBehaviour
         recordText = recordTransform != null ? recordTransform.GetComponent<TMP_Text>() : null;
         profilePortraitButton = Get<Button>(side, "ProfileCard/Portrait");
         profilePortraitImage = Get<Image>(side, "ProfileCard/Portrait/PortraitMask/PortraitImage");
-        var pickerCanvas = uiRoot.Find("Canvas_PortraitPicker");
-        if (pickerCanvas != null) portraitPicker = pickerCanvas.GetComponent<PortraitPickerView>();
         // 접속자 목록은 서버가 아직 보내 주지 않아서 숨긴다
         playerListCard = side.Find("PlayerListCard").gameObject;
         quickStartButton = Get<Button>(side, "QuickStartButton");
@@ -524,7 +521,7 @@ public class LobbyManager : MonoBehaviour
         quickStartButton.onClick.AddListener(QuickStart);
         createRoomButton.onClick.AddListener(OpenCreatePopup);
         if (joinByCodeButton != null) joinByCodeButton.onClick.AddListener(OpenJoinByCode);
-        if (profilePortraitButton != null) profilePortraitButton.onClick.AddListener(OpenPortraitPicker);
+        if (profilePortraitButton != null) profilePortraitButton.onClick.AddListener(OpenMyInfo); // 내 정보 창 (v1.4.1 9번)
         detailClose.onClick.AddListener(Deselect);
         detailJoin.onClick.AddListener(() => { if (selectedId != null) TryJoin(selectedId); });
 
@@ -1586,10 +1583,59 @@ public class LobbyManager : MonoBehaviour
 
     #region 내 정보
 
-    private void OpenPortraitPicker()
+    // 내 정보 창 (v1.4.1 9번): 초상화와 닉네임 변경, 계정, 업적, 친구, 상점. 로비에서만 연다
+    // (방 안에서는 대기방이 로비를 덮어서 원래 안 눌리지만 막아 둔다. 옛 Canvas_PortraitPicker는 더 쓰지 않는다)
+    private void OpenMyInfo()
     {
-        if (portraitPicker == null || Busy || !CanRequest) return;
-        portraitPicker.Show(PortraitLibrary.SelectedId, ChoosePortrait);
+        if (Busy || !CanRequest || HasRoom) return;
+        MyInfoPopup.Show(refreshButton != null ? refreshButton.image : null, nicknameText, new MyInfoPopup.Actions
+        {
+            PickPortrait = ChoosePortrait,
+            ChangeNickname = ChangeNickname,
+            Logout = LogoutToLogin,
+            OpenEmailCard = GoToEmailSignup,
+        });
+    }
+
+    // 내 정보 창에서 닉네임을 바꾼다. 로비에서만 한다: 방 안에서 바꾸면 다른 사람 화면에 옛 이름이 남는다.
+    // 이 기기(타이틀에 쓰는 저장값, LocalPlayer, 프로필 카드)에 바로 적용하고, PlayFab 저장은 뒤에서 한다.
+    private bool ChangeNickname(string nickname)
+    {
+        if (Busy) return false;
+        if (HasRoom)
+        {
+            ShowToast("방 안에서는 닉네임을 바꿀 수 없어요");
+            return false;
+        }
+
+        PlayerPrefs.SetString(TitleManager.SavedNicknameKey, nickname);
+        PlayerPrefs.Save();
+        LocalPlayer.Set(LocalPlayer.Id, nickname);
+        RefreshNickname(nickname);
+        SaveNickname(nickname);
+        return true;
+    }
+
+    // PlayFab 표시 이름(풀네임)에 저장하고 로비 채팅을 다시 연결한다. 채팅 서버는 연결할 때 PlayFab에서 닉네임을 읽어 두어서,
+    // 다시 연결하지 않으면 새 글이 옛 닉네임으로 나간다. 이미 올라온 글의 닉네임은 바뀌지 않는다.
+    private async void SaveNickname(string nickname)
+    {
+        bool saved = await PhotonConnection.Instance.Profile.SyncNicknameAsync(nickname);
+        if (this == null) return; // 기다리는 동안 로비를 떠났다
+        if (saved && LobbyChat != null) LobbyChat.Reconnect();
+        ShowToast(saved ? "닉네임을 바꿨어요" : "닉네임을 바꿨어요. 서버 저장은 다음 접속 때 다시 해 볼게요");
+    }
+
+    // 내 정보 창의 로그아웃 (이메일 계정만 버튼이 보인다). 타이틀로 간 뒤 이 기기는 새 계정으로 시작한다 (타이틀의 계정 카드와 같다)
+    private void LogoutToLogin()
+    {
+        if (Busy) return;
+        if (!SceneFlow.ToLogin("로그아웃했어요"))
+        {
+            ShowToast("로그인 화면이 아직 없어요");
+            return;
+        }
+        PhotonConnection.Instance.Identity.ResetIdentity();
     }
 
     // 선택창에서 초상화를 골랐다: 이 기기에 적용하고 서버에 저장을 요청한다. (방 안이면 서버가 ROOM_UPDATED로 다른 사람에게도 알린다)
