@@ -550,7 +550,7 @@ public class LobbyManager : MonoBehaviour
         if (settingsView.IsOpen) return; // 설정 창은 닫기 버튼으로만 닫는다
         if (roomSetup != null && roomSetup.IsOpen) return; // 방 안에서는 X 버튼으로만 나간다
         if (joinByCode != null && joinByCode.IsOpen) joinByCode.Close();
-        else if (portraitPicker != null && portraitPicker.IsOpen) portraitPicker.Close();
+        else if (MyInfoPopup.IsOpen) MyInfoPopup.Hide(); // 내 정보 창 (v1.4.1 9번)
         else if (createPopup.IsOpen) createPopup.Close();
         else if (selectedId != null) Deselect();
     }
@@ -921,7 +921,7 @@ public class LobbyManager : MonoBehaviour
         if (settingsView.IsOpen || createPopup.IsOpen) return;
         if (roomSetup != null && roomSetup.IsOpen) return;
         if (joinByCode != null && joinByCode.IsOpen) return;
-        if (portraitPicker != null && portraitPicker.IsOpen) return;
+        if (MyInfoPopup.IsOpen) return; // 내 정보 창이 열려 있으면 기다린다 (v1.4.1 9번)
 
         PhotonConnection photon = PhotonConnection.Instance;
         if (photon == null) return;
