@@ -287,7 +287,8 @@ public class VoicePanel : MonoBehaviour
             row.name.text = Loc.TName(name);
             row.name.richText = false;
             Loc.Bind(row.state, peer.State == "connected" ? "연결됨" : peer.State == "failed" || peer.State == "disconnected" ? "연결 안 됨" : "연결 중");
-            Loc.Bind(row.muteLabel, peer.Muted ? "음소거 해제" : "음소거");
+            Loc.Bind(row.muteLabel, peer.Blocked ? "차단됨" : peer.Muted ? "음소거 해제" : "음소거");
+            row.mute.interactable = !peer.Blocked; // 차단한 사람은 차단을 풀어야 들린다 (v1.4.1 9-2)
         }
         for (; index < Rows; index++) rows[index].root.SetActive(false);
     }

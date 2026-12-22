@@ -37,12 +37,15 @@ public static class RoomChatBridge
     private static void Receive(long playerId, string content)
     {
         Who(playerId, out string name, out int colorIndex);
+        PhotonConnection photon = PhotonConnection.Instance;
         ChatService.Room.Receive(new ChatMessage
         {
             Sender = name,
             ColorIndex = colorIndex,
             Text = content,
             IsLocal = playerId == LocalPlayer.Id,
+            PlayerId = playerId, // 이름을 누르면 플레이어 정보 (v1.4.1 9번)
+            AccountId = photon == null || photon.OfflineMode ? null : photon.LobbyBridge.AccountIdOf(playerId), // 차단한 사람인지 볼 때 쓴다 (v1.4.1 9-2)
         });
     }
 

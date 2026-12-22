@@ -49,6 +49,21 @@ public static class PlayerReport
         return true;
     }
 
+    /// <summary>방 밖(로비 채팅)에서 계정 번호로 신고할 대상을 만든다 (v1.4.1 9번 플레이어 정보). 혼자 하기이거나 나 자신이면 false</summary>
+    public static bool TryGetAccountTarget(string accountId, string nickname, out Target target)
+    {
+        target = default;
+
+        PhotonConnection photon = PhotonConnection.Instance;
+        if (photon == null || photon.OfflineMode || string.IsNullOrEmpty(accountId) || accountId == photon.Identity.PlayFabId) return false;
+
+        target = new Target { AccountId = accountId, Nickname = nickname, RoomId = LobbyChatRoom };
+        return true;
+    }
+
+    /// <summary>로비 채팅에서 한 신고의 "방" 자리에 남기는 이름</summary>
+    public const string LobbyChatRoom = "로비 채팅";
+
     public static bool HasReported(Target target) => reported.Contains(target.Key);
 
     /// <summary>새 게임이 시작되면 같은 사람을 다시 신고할 수 있다.</summary>

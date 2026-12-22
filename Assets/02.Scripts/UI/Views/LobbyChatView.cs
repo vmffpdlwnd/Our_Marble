@@ -61,6 +61,7 @@ public class LobbyChatView : MonoBehaviour
         litAfter = System.DateTime.Now.AddSeconds(-1);
 
         ChatService.Lobby.MessageReceived += OnMessage;
+        ChatService.Lobby.HistoryChanged += OnHistoryChanged;
         client.StateChanged += Refresh;
         client.SendRejected += OnSendRejected;
 
@@ -71,6 +72,7 @@ public class LobbyChatView : MonoBehaviour
     private void OnDestroy()
     {
         ChatService.Lobby.MessageReceived -= OnMessage;
+        ChatService.Lobby.HistoryChanged -= OnHistoryChanged;
         if (client != null)
         {
             client.StateChanged -= Refresh;
@@ -354,6 +356,13 @@ public class LobbyChatView : MonoBehaviour
         AddLine(message);
     }
 
+    // 차단하거나 풀어서 보일 글이 달라졌다 (v1.4.1 9-2)
+    private void OnHistoryChanged()
+    {
+        if (open) RebuildLog();
+        else logDirty = true;
+    }
+
     private void RebuildLog()
     {
         logDirty = false;
@@ -397,6 +406,11 @@ public class LobbyChatView : MonoBehaviour
         // 로비 채팅은 플레이어 색이 없어서 닉네임과 보낸 시각만 붙인다
         string time = Loc.T("{0}시{1}분", message.Time.ToString("HH"), message.Time.ToString("mm"));
         nameText.text = $"{Escape(message.Sender)}  <size=80%>{time}</size>";
+
+        // 다른 사람의 이름을 누르면 플레이어 정보 창 (v1.4.1 9번)
+        string account = message.AccountId, sender = message.Sender;
+        PlayerInfoPopup.SetClick(nameText, message.IsLocal || string.IsNullOrEmpty(account) ? (System.Action)null
+            : () => PlayerInfoPopup.ShowAccount(account, sender, bubbleImage, nameText));
         bodyText.text = message.Text;
         bodyText.richText = false;
 

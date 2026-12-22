@@ -756,3 +756,63 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 게임에서 이겨요	Win a game
 다섯 판 끝내기	Five Games
 게임을 다섯 판 끝까지 해요	Play five games to the end
+# ── 내 정보 창 (v1.4.1 9번, MyInfoPopup, LobbyManager, TitleManager) ──
+내 정보	My Info
+프로필	Profile
+업적	Achievements
+친구	Friends
+상점	Shop
+새 닉네임	New nickname
+계정	Account
+초상화	Portrait
+이메일 계정 ({0})	Email account ({0})
+이 기기의 계정 (이메일을 연결하면 다른 기기에서도 이어서 해요)	This device's account (link an email to continue on other devices)
+풀네임: 아직 저장되지 않았어요	Full name: not saved yet
+풀네임: {0}	Full name: {0}
+지금 쓰는 닉네임이에요	That's your current nickname
+로그아웃하려면 한 번 더 눌러 주세요. 이메일로 다시 로그인할 수 있어요	Press again to log out. You can log back in with your email
+업적 진행도를 아직 불러오지 못했어요. 온라인에 연결되면 보여요	Achievement progress hasn't loaded yet. It shows once you're online
+달성한 업적 {0} / {1}	Achievements unlocked {0} / {1}
+풀네임 복사	Copy full name
+친구의 풀네임 (예: 철수#C2A9)	Friend's full name (e.g. Alex#C2A9)
+친구 추가	Add friend
+차단 목록	Blocked
+차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요	You haven't blocked anyone. Blocking hides that player's chat and voice
+내 풀네임: 아직 저장되지 않았어요	My full name: not saved yet
+내 풀네임: {0}	My full name: {0}
+풀네임이 아직 저장되지 않았어요. 잠시 후 다시 눌러 주세요	Your full name isn't saved yet. Please try again in a moment
+풀네임을 복사했어요	Full name copied
+복사하지 못했어요. 풀네임: {0}	Couldn't copy. Full name: {0}
+상점은 준비 중이에요	The shop is coming soon
+초상화와 말, 보드를 꾸미는 아이템을 이곳에서 살 수 있게 될 거예요	You'll be able to buy items here to decorate your portrait, pieces and board
+방 안에서는 닉네임을 바꿀 수 없어요	You can't change your nickname inside a room
+닉네임을 바꿨어요	Nickname changed
+닉네임을 바꿨어요. 서버 저장은 다음 접속 때 다시 해 볼게요	Nickname changed. We'll try saving it to the server again next time you connect
+{0}님, 어서 오세요	Welcome, {0}
+
+# ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
+플레이어 정보	Player Info
+이 플레이어의 정보는 지금 볼 수 없어요	This player's info isn't available right now
+차단	Block
+친구 삭제	Remove friend
+차단 해제	Unblock
+차단한 사람이에요	You've blocked this player
+친구예요	Friend
+친구에서 삭제했어요	Removed from friends
+친구로 추가했어요	Added as a friend
+차단을 먼저 풀어 주세요	Unblock this player first
+친구는 100명까지 추가할 수 있어요	You can have up to 100 friends
+이 플레이어는 친구로 추가할 수 없어요	You can't add this player as a friend
+차단을 풀었어요	Unblocked
+차단했어요. 내 정보의 친구 탭에서 풀 수 있어요	Blocked. You can unblock them in My Info > Friends
+차단은 100명까지 할 수 있어요	You can block up to 100 players
+이 플레이어는 차단할 수 없어요	You can't block this player
+
+# ── 차단 효과와 친구 목록 (v1.4.1 9-2, MyInfoPopup, VoicePanel) ──
+차단됨	Blocked
+친구 ({0})	Friends ({0})
+차단 목록 ({0})	Blocked ({0})
+삭제	Remove
+한 번 더 누르면 친구에서 삭제해요	Press again to remove this friend
+풀네임으로 추가하는 기능은 준비 중이에요. 채팅이나 대기방에서 이름을 눌러 추가해 주세요	Adding by full name is coming soon. For now, tap a name in chat or a waiting room to add them
+아직 친구가 없어요. 채팅이나 대기방에서 이름을 눌러 추가해 보세요	No friends yet. Tap a name in chat or a waiting room to add one

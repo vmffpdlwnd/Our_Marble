@@ -12,12 +12,14 @@ public class TitleManager : MonoBehaviour
     // 지금은 호스트가 나 혼자인 싱글 모드라서 내 playerId를 고정한다. Photon을 붙일 때 접속한 플레이어 번호로 바꾼다.
     private const long LocalHostPlayerId = 1;
 
-    private const string SavedNicknameKey = "Title.SavedNickname";
+    /// <summary>이 기기에 저장한 닉네임. 로비의 내 정보 창(v1.4.1 9번)과 계정 카드(AccountCards)도 같은 키를 쓴다.</summary>
+    public const string SavedNicknameKey = "Title.SavedNickname";
 
     [Header("연결")]
     [SerializeField] private Transform uiRoot;
 
     private TMP_InputField nicknameInput;
+    private TMP_Text brandText; // 카드 제목. 처음이면 "닉네임 입력", 닉네임이 있으면 인사
     private Button startButton;
     private ToastView toast;
     private Button settingsButton;
@@ -39,8 +41,9 @@ public class TitleManager : MonoBehaviour
         if (!Bind()) { enabled = false; return; }
         WireEvents();
 
-        // 지난번에 쓴 닉네임을 채워 둔다
+        // 지난번에 쓴 닉네임을 채워 둔다. 닉네임이 있으면 칸을 숨기고 "시작"만 둔다
         nicknameInput.SetTextWithoutNotify(PlayerPrefs.GetString(SavedNicknameKey, ""));
+        RefreshNicknameMode();
     }
 
     private void Start()
@@ -75,6 +78,7 @@ public class TitleManager : MonoBehaviour
         WebIMEInput.Attach(nicknameInput); // 웹에서 한글을 칠 수 있게 한다 (웹이 아니면 아무 일도 안 함)
 
         // 가입 카드의 글자를 시작 화면에 맞게 바꾼다
+        brandText = signupCard.Find("BrandText")?.GetComponent<TMP_Text>();
         SetText(signupCard, "BrandText", "닉네임 입력");
         SetText(signupCard, "CompleteSignupButton/Label", "시작");
 
@@ -99,7 +103,9 @@ public class TitleManager : MonoBehaviour
         }
 
         // 이메일 계정 카드(로그인, 회원가입, 비밀번호 찾기). 씬에 카드가 없으면 건너뛰고 닉네임 시작만 쓴다.
-        gameObject.AddComponent<AccountCards>().Init(canvas, signupCard, nicknameInput, ShowToast);
+        var accountCards = gameObject.AddComponent<AccountCards>();
+        accountCards.NicknameLoaded += RefreshNicknameMode; // 이메일로 로그인하면 그 계정의 닉네임으로 바뀐다
+        accountCards.Init(canvas, signupCard, nicknameInput, ShowToast);
         return true;
     }
 
@@ -137,15 +143,20 @@ public class TitleManager : MonoBehaviour
     {
         if (starting) return;
 
-        string nickname = CleanNickname(nicknameInput.text); // 입력은 막아 두었지만 한 번 더 걸러 둔다
+        // 칸이 숨겨져 있으면 저장한 닉네임으로 시작한다. 입력은 막아 두었지만 한 번 더 걸러 둔다
+        string typed = nicknameInput.gameObject.activeSelf ? nicknameInput.text : PlayerPrefs.GetString(SavedNicknameKey, "");
+        string nickname = CleanNickname(typed);
         if (nickname.Length == 0)
         {
+            nicknameInput.gameObject.SetActive(true);
             UIFx.Shake(nicknameInput.transform);
             ShowToast("닉네임을 입력해 주세요");
             return;
         }
 
         starting = true;
+        // 처음 닉네임을 정한 사람(새로 시작한 사람)이면 로비에 처음 들어갈 때 규칙 안내를 연다 (v1.4.1 9번)
+        if (string.IsNullOrEmpty(CleanNickname(PlayerPrefs.GetString(SavedNicknameKey, "")))) PlayerPrefs.SetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 1);
         PlayerPrefs.SetString(SavedNicknameKey, nickname);
         LocalPlayer.Set(LocalHostPlayerId, nickname);
 
@@ -154,6 +165,18 @@ public class TitleManager : MonoBehaviour
         starting = false;
         LocalPlayer.Clear();
         ShowToast("로비 화면을 불러오지 못했어요");
+    }
+
+    // 닉네임을 정한 적이 없으면(처음) 닉네임 칸을 보이고, 있으면 칸을 숨기고 인사만 보인다 (v1.4.1 9번).
+    // 닉네임은 로비의 내 정보 창에서 바꾼다. 기기 기록을 지우면 다시 처음처럼 칸이 나온다.
+    private void RefreshNicknameMode()
+    {
+        string saved = CleanNickname(PlayerPrefs.GetString(SavedNicknameKey, ""));
+        bool first = saved.Length == 0;
+        nicknameInput.gameObject.SetActive(first);
+        if (brandText == null) return;
+        if (first) Loc.Bind(brandText, "닉네임 입력");
+        else Loc.Bind(brandText, "{0}님, 어서 오세요", saved);
     }
 
     private void ShowToast(string message)

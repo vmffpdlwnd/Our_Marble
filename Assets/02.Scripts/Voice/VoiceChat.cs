@@ -45,6 +45,8 @@ public class VoiceChat : MonoBehaviour
         public long PlayerId;
         public string State = "connecting"; // 브라우저의 connectionState
         public bool Muted;
+        public bool Blocked; // 차단한 사람인지 (v1.4.1 9-2). 음소거와 따로 두어서, 차단을 풀면 음소거하기 전 상태로 돌아간다
+        public bool Silent => Muted || Blocked;
         public bool Seen; // 접속자 목록에서 본 적이 있는지 (목록에 늦게 오른 사람을 나간 것으로 보지 않으려고)
     }
 
@@ -127,8 +129,39 @@ public class VoiceChat : MonoBehaviour
     {
         if (!peers.TryGetValue(refId, out Peer peer)) return;
         peer.Muted = muted;
-        VoiceRtc.Mute(refId, muted);
+        VoiceRtc.Mute(refId, peer.Silent);
         Changed?.Invoke();
+    }
+
+    private const float BlockCheckInterval = 0.5f;
+    private float nextBlockCheck;
+
+    // 차단한 사람의 소리를 끈다 (v1.4.1 9-2). 차단 목록이 바뀌거나, 상대의 계정 번호를 늦게 알게 될 수 있어서 자주 다시 본다
+    private void CheckBlocks()
+    {
+        if (Time.unscaledTime < nextBlockCheck) return;
+        nextBlockCheck = Time.unscaledTime + BlockCheckInterval;
+
+        bool changed = false;
+        foreach (Peer peer in peers.Values) changed |= CheckBlock(peer);
+        if (changed) Changed?.Invoke();
+    }
+
+    private bool CheckBlock(Peer peer)
+    {
+        bool blocked = connection.Friends.IsBlocked(connection.LobbyBridge.AccountIdOf(peer.PlayerId));
+        if (blocked == peer.Blocked) return false;
+        peer.Blocked = blocked;
+        VoiceRtc.Mute(peer.RefId, peer.Silent);
+        return true;
+    }
+
+    // 연결을 새로 만들면 소리 쪽의 음소거가 풀려 있으므로, 소리가 나기 전에 다시 건다
+    private void ApplySilence(int refId)
+    {
+        if (!peers.TryGetValue(refId, out Peer peer)) return;
+        CheckBlock(peer);
+        if (peer.Silent) VoiceRtc.Mute(refId, true);
     }
 
     // ───────────── 매 프레임 ─────────────
@@ -164,6 +197,7 @@ public class VoiceChat : MonoBehaviour
 
         ReadRtc();
         DropGone();
+        CheckBlocks();
     }
 
     // 메신저는 PhotonConnection이 생긴 뒤에 있다. 여기서 만들지는 않고 생기기를 기다린다
@@ -261,7 +295,11 @@ public class VoiceChat : MonoBehaviour
             case "hello":
                 Remove(signal.from); // 나갔다 다시 참여한 사람이면 지난 연결을 버린다
                 peers[signal.from] = new Peer { RefId = signal.from, PlayerId = signal.pid };
-                if (me < signal.from) VoiceRtc.Offer(signal.from);
+                if (me < signal.from)
+                {
+                    VoiceRtc.Offer(signal.from);
+                    ApplySilence(signal.from);
+                }
                 else if (!signal.reply) Send(signal.from, "hello", reply: true); // 걸 쪽은 상대라서, 내가 있다고 알려 준다
                 break;
             case "offer":
@@ -269,6 +307,7 @@ public class VoiceChat : MonoBehaviour
             case "ice":
                 if (!peers.ContainsKey(signal.from)) peers[signal.from] = new Peer { RefId = signal.from, PlayerId = signal.pid };
                 VoiceRtc.Signal(signal.from, signal.kind, signal.data);
+                ApplySilence(signal.from);
                 break;
             case "bye":
                 Remove(signal.from);

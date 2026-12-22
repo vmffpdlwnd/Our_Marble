@@ -122,6 +122,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>업적 진행도를 계정(PlayFab 플레이어 데이터)에 저장하고 불러오는 쪽 (v1.4.1 8번). 게임 결과 창이 한 판을 알린다</summary>
     public AchievementService Achievements { get; private set; }
 
+    /// <summary>친구와 차단 목록 (v1.4.1 9번). 지금은 이 기기에 계정별로 임시 저장한다. v1.4.2에서 PlayFab으로 옮긴다</summary>
+    public FriendService Friends { get; private set; }
+
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
 
@@ -161,6 +164,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Playing = new PlayingRoom(Identity, Add);
         Achievements = new AchievementService(Identity, Add);
         Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
+        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore()); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
+        Friends.Changed += ChatService.RefreshHidden;
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -928,4 +934,16 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 #pragma warning disable CS0618
     public void OnUserSimulationMessage(NetworkRunner r, SimulationMessagePtr message) { }
 #pragma warning restore CS0618
+
+    // 친구와 차단 목록의 임시 저장소 (v1.4.1 9번). v1.4.2에서 PlayFab 저장으로 바꾼다
+    private sealed class PrefsFriendStore : FriendService.IStore
+    {
+        public string Load(string key) => PlayerPrefs.GetString(key, "");
+
+        public void Save(string key, string value)
+        {
+            PlayerPrefs.SetString(key, value);
+            PlayerPrefs.Save();
+        }
+    }
 }
