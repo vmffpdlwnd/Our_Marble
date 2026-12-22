@@ -1201,8 +1201,7 @@ public class LobbyManager : MonoBehaviour
                     IsHost = pHost,
                     IsBot = p.bot,
                     IsReady = pHost || p.ready || p.bot, // 봇은 항상 준비된 상태
-                    OnReport = p.bot || p.playerId == MyPlayerId ? (Action)null : () => ReportPopup.Request(p.playerId, p.nickname),
-                    // 초상화나 이름을 누르면 플레이어 정보 (v1.4.1 9번)
+                    // 초상화나 이름을 누르면 플레이어 정보. 신고도 그 창에서 한다 (v1.4.1 9번)
                     OnOpenInfo = p.bot || p.playerId == MyPlayerId ? (Action)null
                         : () => PlayerInfoPopup.ShowRoomPlayer(p.playerId, p.nickname, refreshButton != null ? refreshButton.image : null, nicknameText),
                 });

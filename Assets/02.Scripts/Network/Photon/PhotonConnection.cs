@@ -165,6 +165,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Achievements = new AchievementService(Identity, Add);
         Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
         Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore()); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
+        Friends.Changed += ChatService.RefreshHidden;
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.

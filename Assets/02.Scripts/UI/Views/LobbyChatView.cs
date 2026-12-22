@@ -61,6 +61,7 @@ public class LobbyChatView : MonoBehaviour
         litAfter = System.DateTime.Now.AddSeconds(-1);
 
         ChatService.Lobby.MessageReceived += OnMessage;
+        ChatService.Lobby.HistoryChanged += OnHistoryChanged;
         client.StateChanged += Refresh;
         client.SendRejected += OnSendRejected;
 
@@ -71,6 +72,7 @@ public class LobbyChatView : MonoBehaviour
     private void OnDestroy()
     {
         ChatService.Lobby.MessageReceived -= OnMessage;
+        ChatService.Lobby.HistoryChanged -= OnHistoryChanged;
         if (client != null)
         {
             client.StateChanged -= Refresh;
@@ -352,6 +354,13 @@ public class LobbyChatView : MonoBehaviour
             return;
         }
         AddLine(message);
+    }
+
+    // 차단하거나 풀어서 보일 글이 달라졌다 (v1.4.1 9-2)
+    private void OnHistoryChanged()
+    {
+        if (open) RebuildLog();
+        else logDirty = true;
     }
 
     private void RebuildLog()

@@ -34,8 +34,7 @@ public class RoomSetupView : UIView
         public bool IsHost;
         public bool IsBot;   // 봇이면 준비 대신 "봇" 표시를 단다
         public bool IsReady;
-        public Action OnReport; // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
-        public Action OnOpenInfo; // 초상화나 이름을 눌렀을 때 플레이어 정보 (v1.4.1 9번). null이면 누를 수 없음 (자기 자신, 봇)
+        public Action OnOpenInfo; // 초상화나 이름을 눌렀을 때 플레이어 정보(친구, 차단, 신고. v1.4.1 9번). null이면 누를 수 없음 (자기 자신, 봇)
     }
 
     /// <summary>방장이 정하는 게임 설정 한 묶음. 적용 버튼을 누르면 이 묶음 전체가 한 번에 전달된다.</summary>
@@ -77,7 +76,6 @@ public class RoomSetupView : UIView
         public RectTransform bubble;   // 초상화 위 말풍선
         public TMP_Text bubbleText;
         [NonSerialized] public Sequence bubbleTween;
-        [NonSerialized] public Button reportButton; // 코드로 만든다
     }
 
     [SerializeField] private Image mapImage;
@@ -236,6 +234,7 @@ public class RoomSetupView : UIView
     private void OnEnable()
     {
         ChatService.Room.MessageReceived += OnChatMessage;
+        ChatService.Room.HistoryChanged += OnChatHistoryChanged;
         // 닫혀 있던 동안 온 메시지까지 다시 그린다. 채팅 탭이 닫혀 있으면 탭을 열 때 그린다
         chatLogDirty = true;
         if (chatTabOpen) RebuildChatLog();
@@ -244,6 +243,7 @@ public class RoomSetupView : UIView
     private void OnDisable()
     {
         ChatService.Room.MessageReceived -= OnChatMessage;
+        ChatService.Room.HistoryChanged -= OnChatHistoryChanged;
         foreach (var r in slots) HideBubble(r);
     }
 
@@ -763,7 +763,6 @@ public class RoomSetupView : UIView
         }
 
         SetActive(r.hostBadge, !slot.IsEmpty && slot.IsHost);
-        SetReportButton(r, slot.IsEmpty ? null : slot.OnReport);
         PlayerInfoPopup.SetClick(r.portraitImage, slot.IsEmpty ? null : slot.OnOpenInfo); // 플레이어 정보 (v1.4.1 9번)
         PlayerInfoPopup.SetClick(r.nicknameText, slot.IsEmpty ? null : slot.OnOpenInfo);
 
@@ -781,19 +780,6 @@ public class RoomSetupView : UIView
         }
 
         RefreshAll();
-    }
-
-    // 자리 오른쪽 아래에 신고 버튼을 둔다 (v1.4.0)
-    private static void SetReportButton(SlotRefs r, Action onReport)
-    {
-        if (r.background == null) return;
-        Button button = ReportPopup.SetButton(ref r.reportButton, r.background.transform, r.readyBadge, r.readyText, onReport);
-        if (button == null) return;
-
-        var rect = (RectTransform)button.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
-        rect.sizeDelta = new Vector2(76f, 34f);
-        rect.anchoredPosition = new Vector2(-14f, 14f);
     }
 
     private bool localReady;
@@ -937,6 +923,14 @@ public class RoomSetupView : UIView
             if (!message.IsLocal) SetActive(chatTabDot, true);
         }
         ShowBubble(message);
+    }
+
+    // 차단하거나 풀어서 보일 글이 달라졌다. 떠 있는 말풍선도 내린다 (v1.4.1 9-2)
+    private void OnChatHistoryChanged()
+    {
+        foreach (var r in slots) HideBubble(r);
+        if (chatTabOpen) RebuildChatLog();
+        else chatLogDirty = true;
     }
 
     private void RebuildChatLog()

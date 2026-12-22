@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 내 정보 창 (v1.4.1 9번). 로비의 프로필 초상화를 누르면 열린다. 로비에서만 열리고(방 안이면 열지 않는다), 프로필 변경은 이 창에서만 한다.
-/// 탭은 프로필(닉네임, 계정, 초상화), 업적(목록), 친구(화면만. 기능은 v1.4.2), 상점(준비 중 안내. 분리 작업에서 채운다).
+/// 탭은 프로필(닉네임, 계정, 초상화), 업적(목록), 친구(친구와 차단 목록, 삭제와 차단 해제. 풀네임으로 추가는 v1.4.2), 상점(준비 중 안내. 분리 작업에서 채운다).
 /// 씬과 프리팹을 고치지 않고 코드로 만든다. 만드는 방법과 모양은 신고 창(ReportPopup), 규칙 안내 창(RulesGuidePopup)과 같다.
 /// 닉네임 저장, 초상화 선택, 로그아웃, 이메일 화면 이동은 로비(LobbyManager)가 넘겨 준 함수로 한다. 이 창은 화면만 맡는다.
 /// </summary>
@@ -61,6 +61,18 @@ public class MyInfoPopup : MonoBehaviour
 
     // 친구 탭
     private TMP_Text myFullNameText;
+    private ListBox friendBox;
+    private ListBox blockedBox;
+    private string removeAsked; // 삭제를 한 번 누른 친구의 계정 번호. 한 번 더 누르면 지운다
+
+    // 친구나 차단 목록 한 칸
+    private sealed class ListBox
+    {
+        public TMP_Text Heading;
+        public TMP_Text Empty;
+        public ScrollRect Scroll;
+        public RectTransform Content;
+    }
 
     private sealed class PortraitItem
     {
@@ -462,7 +474,7 @@ public class MyInfoPopup : MonoBehaviour
         rect.offsetMax = new Vector2(-200f, -4f);
     }
 
-    // ───────────── 친구 탭 (화면만. 기능은 v1.4.2) ─────────────
+    // ───────────── 친구 탭 (풀네임으로 추가는 v1.4.2) ─────────────
     // 위: 내 풀네임과 복사, 친구 추가 칸
     // 아래: 친구 | 차단 목록 두 칸
 
@@ -477,15 +489,15 @@ public class MyInfoPopup : MonoBehaviour
         PlaceLeft((RectTransform)addInput.transform, 8f, -72f, 776f, 64f);
         Button addButton = ReportPopup.CreateButton(panel, "AddFriendButton", "친구 추가", UIPalette.Mint, Color.white, 24f);
         PlaceLeft((RectTransform)addButton.transform, 800f, -72f, 220f, 64f);
-        addButton.onClick.AddListener(() => ShowToast("친구 기능은 준비 중이에요"));
+        addButton.onClick.AddListener(() => ShowToast("풀네임으로 추가하는 기능은 준비 중이에요. 채팅이나 대기방에서 이름을 눌러 추가해 주세요"));
 
-        BuildListBox(panel, "FriendBox", 0f, "친구", "아직 친구가 없어요");
-        BuildListBox(panel, "BlockedBox", 1f, "차단 목록", "차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요");
+        friendBox = BuildListBox(panel, "FriendBox", 0f, "아직 친구가 없어요. 채팅이나 대기방에서 이름을 눌러 추가해 보세요");
+        blockedBox = BuildListBox(panel, "BlockedBox", 1f, "차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요");
         return panel.gameObject;
     }
 
     // 친구와 차단 목록 칸. side가 0이면 왼쪽, 1이면 오른쪽 반
-    private static void BuildListBox(RectTransform panel, string name, float side, string title, string empty)
+    private static ListBox BuildListBox(RectTransform panel, string name, float side, string empty)
     {
         var box = ReportPopup.NewRect(name, panel);
         box.anchorMin = new Vector2(side * 0.5f, 0f);
@@ -501,22 +513,104 @@ public class MyInfoPopup : MonoBehaviour
         heading.rectTransform.pivot = new Vector2(0.5f, 1f);
         heading.rectTransform.offsetMin = new Vector2(24f, -64f);
         heading.rectTransform.offsetMax = new Vector2(-24f, -16f);
-        Loc.Bind(heading, title);
 
-        // 목록이 들어갈 자리. 지금은 빈 목록 안내만 둔다 (v1.4.2에서 줄을 채운다)
+        RectTransform content = NewScroll(box, "Scroll", 64f, out ScrollRect scroll);
+        var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        // 목록이 비었을 때의 안내
         TMP_Text note = ReportPopup.NewText("Empty", box, 24f, UIPalette.InkSub, TextAlignmentOptions.Center);
         note.rectTransform.anchorMin = Vector2.zero;
         note.rectTransform.anchorMax = Vector2.one;
         note.rectTransform.offsetMin = new Vector2(32f, 24f);
         note.rectTransform.offsetMax = new Vector2(-32f, -72f);
         Loc.Bind(note, empty);
+        return new ListBox { Heading = heading, Empty = note, Scroll = scroll, Content = content };
     }
 
     private void RefreshFriends()
     {
+        removeAsked = null;
+        FillLists(true);
+
         string fullName = PhotonConnection.Instance.Profile.DisplayName;
         if (string.IsNullOrEmpty(fullName)) Loc.Bind(myFullNameText, "내 풀네임: 아직 저장되지 않았어요");
         else Loc.Bind(myFullNameText, "내 풀네임: {0}", fullName);
+    }
+
+    // 두 목록을 다시 그린다. toTop이 아니면 보던 자리를 지킨다
+    private void FillLists(bool toTop)
+    {
+        FriendService service = PhotonConnection.Instance.Friends;
+        Loc.Bind(friendBox.Heading, "친구 ({0})", service.Friends.Count);
+        Loc.Bind(blockedBox.Heading, "차단 목록 ({0})", service.Blocked.Count);
+        FillList(friendBox, service.Friends, "삭제", RemoveFriend, toTop);
+        FillList(blockedBox, service.Blocked, "차단 해제", Unblock, toTop);
+    }
+
+    private static void FillList(ListBox box, IReadOnlyList<FriendEntry> entries, string buttonKo, Action<FriendEntry> onClick, bool toTop)
+    {
+        ClearChildren(box.Content);
+        box.Empty.gameObject.SetActive(entries.Count == 0);
+        box.Scroll.gameObject.SetActive(entries.Count > 0);
+        foreach (FriendEntry entry in entries) AddPersonRow(box.Content, entry, buttonKo, onClick);
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(box.Content);
+        if (toTop) box.Content.anchoredPosition = Vector2.zero;
+    }
+
+    // 한 줄: 풀네임 ... 버튼
+    private static void AddPersonRow(RectTransform content, FriendEntry entry, string buttonKo, Action<FriendEntry> onClick)
+    {
+        var row = ReportPopup.NewRect("Person_" + entry.AccountId, content);
+        ReportPopup.AddShape(row, Color.white);
+        var element = row.gameObject.AddComponent<LayoutElement>();
+        element.minHeight = element.preferredHeight = 72f;
+
+        TMP_Text name = ReportPopup.NewText("Name", row, 24f, UIPalette.Ink, TextAlignmentOptions.MidlineLeft);
+        name.rectTransform.anchorMin = Vector2.zero;
+        name.rectTransform.anchorMax = Vector2.one;
+        name.rectTransform.offsetMin = new Vector2(20f, 4f);
+        name.rectTransform.offsetMax = new Vector2(-164f, -4f);
+        name.richText = false; // 닉네임의 글자가 서식으로 읽히지 않게
+        name.enableAutoSizing = true; // 긴 이름은 줄인다
+        name.fontSizeMin = 14f;
+        name.fontSizeMax = 24f;
+        name.text = PlayerInfoPopup.FullName(entry.Nickname, entry.AccountId);
+
+        Button button = ReportPopup.CreateButton(row, "ActionButton", buttonKo, UIPalette.Neutral, UIPalette.Ink, 20f);
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
+        rect.sizeDelta = new Vector2(136f, 52f);
+        rect.anchoredPosition = new Vector2(-10f, 0f);
+        button.onClick.AddListener(() => onClick(entry));
+    }
+
+    // 지우면 다시 만나야 추가할 수 있어서, 한 번 알려 주고 한 번 더 누르면 지운다
+    private void RemoveFriend(FriendEntry entry)
+    {
+        if (removeAsked != entry.AccountId)
+        {
+            removeAsked = entry.AccountId;
+            ShowToast("한 번 더 누르면 친구에서 삭제해요");
+            return;
+        }
+        removeAsked = null;
+        PhotonConnection.Instance.Friends.RemoveFriend(entry.AccountId);
+        FillLists(false);
+        ShowToast("친구에서 삭제했어요");
+    }
+
+    private void Unblock(FriendEntry entry)
+    {
+        PhotonConnection.Instance.Friends.Unblock(entry.AccountId);
+        FillLists(false);
+        ShowToast("차단을 풀었어요");
     }
 
     private void CopyFullName()
