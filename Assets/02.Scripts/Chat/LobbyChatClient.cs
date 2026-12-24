@@ -79,7 +79,8 @@ public class LobbyChatClient : Singleton<LobbyChatClient>
     private bool sentInLobby;       // 서버에 마지막으로 알린 "로비에 있음"
     private PlayFabIdentity watchedIdentity;
 
-    private static string Url
+    /// <summary>지금 쓰는 서버 주소. 음성의 중계 정보(VoiceIce)도 이 서버에서 받는다</summary>
+    public static string Url
     {
         get
         {

@@ -92,6 +92,24 @@ public class ReportPopup : MonoBehaviour
         instance.Show(found);
     }
 
+    /// <summary>방 밖(로비 채팅)의 사람을 계정 번호로 신고하는 창을 연다 (v1.4.1 9번 플레이어 정보). 신고할 수 없으면 이유를 토스트로 알린다.</summary>
+    public static void RequestAccount(string accountId, string nickname)
+    {
+        if (!PlayerReport.TryGetAccountTarget(accountId, nickname, out PlayerReport.Target found))
+        {
+            Toast("이 플레이어는 지금 신고할 수 없어요");
+            return;
+        }
+        if (PlayerReport.HasReported(found))
+        {
+            Toast("이미 신고한 플레이어예요");
+            return;
+        }
+
+        if (instance == null) Create();
+        instance.Show(found);
+    }
+
     private void Show(PlayerReport.Target found)
     {
         target = found;
@@ -191,6 +209,7 @@ public class ReportPopup : MonoBehaviour
         var scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
+        ScreenSettings.Apply(scaler); // UI 크기 설정 (v1.4.1 5번)
         scaler.matchWidthOrHeight = 0.5f;
         go.AddComponent<GraphicRaycaster>();
 

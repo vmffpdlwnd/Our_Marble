@@ -34,7 +34,7 @@ public class RoomSetupView : UIView
         public bool IsHost;
         public bool IsBot;   // 봇이면 준비 대신 "봇" 표시를 단다
         public bool IsReady;
-        public Action OnReport; // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
+        public Action OnOpenInfo; // 초상화나 이름을 눌렀을 때 플레이어 정보(친구, 차단, 신고. v1.4.1 9번). null이면 누를 수 없음 (자기 자신, 봇)
     }
 
     /// <summary>방장이 정하는 게임 설정 한 묶음. 적용 버튼을 누르면 이 묶음 전체가 한 번에 전달된다.</summary>
@@ -76,7 +76,6 @@ public class RoomSetupView : UIView
         public RectTransform bubble;   // 초상화 위 말풍선
         public TMP_Text bubbleText;
         [NonSerialized] public Sequence bubbleTween;
-        [NonSerialized] public Button reportButton; // 코드로 만든다
     }
 
     [SerializeField] private Image mapImage;
@@ -235,12 +234,16 @@ public class RoomSetupView : UIView
     private void OnEnable()
     {
         ChatService.Room.MessageReceived += OnChatMessage;
-        RebuildChatLog(); // 닫혀 있던 동안 온 메시지까지 다시 그린다
+        ChatService.Room.HistoryChanged += OnChatHistoryChanged;
+        // 닫혀 있던 동안 온 메시지까지 다시 그린다. 채팅 탭이 닫혀 있으면 탭을 열 때 그린다
+        chatLogDirty = true;
+        if (chatTabOpen) RebuildChatLog();
     }
 
     private void OnDisable()
     {
         ChatService.Room.MessageReceived -= OnChatMessage;
+        ChatService.Room.HistoryChanged -= OnChatHistoryChanged;
         foreach (var r in slots) HideBubble(r);
     }
 
@@ -262,6 +265,7 @@ public class RoomSetupView : UIView
         onCodeClick = onClick;
         codeChipLabel.text = Loc.T("방 코드  {0}  (눌러서 복사)", code);
         codeChip.gameObject.SetActive(true);
+        EnsureVoiceButton();
     }
 
     private bool EnsureCodeChip()
@@ -295,6 +299,25 @@ public class RoomSetupView : UIView
         codeChipLabel.fontSizeMax = 22f;
         codeChipLabel.fontSizeMin = 16f;
         return true;
+    }
+
+    // ───────────── 음성 버튼 (v1.4.1) ─────────────
+    // 방 코드 칩 왼쪽에 둔다. 방 코드가 있는 온라인 방에서만 만들고, 음성을 쓸 수 없으면 버튼이 스스로 숨는다.
+
+    private Button voiceButton;
+
+    private void EnsureVoiceButton()
+    {
+        if (voiceButton != null) return;
+        Transform window = transform.Find("RoomSetupPopup/Window");
+        if (window == null) return;
+
+        voiceButton = VoicePanel.CreateOpenButton(window, cancelButton.targetGraphic as Image, cancelButton.GetComponentInChildren<TMP_Text>(true));
+        var rect = (RectTransform)voiceButton.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+        var chip = (RectTransform)codeChip.transform;
+        rect.anchoredPosition = chip.anchoredPosition + new Vector2(-chip.sizeDelta.x - SettingsButtonGap, 0f);
+        rect.sizeDelta = new Vector2(SettingsButtonSize, SettingsButtonSize); // 아이콘 버튼이라 정사각형
     }
 
     // ───────────── 설정 버튼 (v1.3) ─────────────
@@ -740,7 +763,8 @@ public class RoomSetupView : UIView
         }
 
         SetActive(r.hostBadge, !slot.IsEmpty && slot.IsHost);
-        SetReportButton(r, slot.IsEmpty ? null : slot.OnReport);
+        PlayerInfoPopup.SetClick(r.portraitImage, slot.IsEmpty ? null : slot.OnOpenInfo); // 플레이어 정보 (v1.4.1 9번)
+        PlayerInfoPopup.SetClick(r.nicknameText, slot.IsEmpty ? null : slot.OnOpenInfo);
 
         // 방장은 준비 표시가 없다. 봇은 항상 준비된 상태라 준비 대신 "봇" 표시를 단다
         bool showReady = !slot.IsEmpty && !slot.IsHost;
@@ -756,19 +780,6 @@ public class RoomSetupView : UIView
         }
 
         RefreshAll();
-    }
-
-    // 자리 오른쪽 아래에 신고 버튼을 둔다 (v1.4.0)
-    private static void SetReportButton(SlotRefs r, Action onReport)
-    {
-        if (r.background == null) return;
-        Button button = ReportPopup.SetButton(ref r.reportButton, r.background.transform, r.readyBadge, r.readyText, onReport);
-        if (button == null) return;
-
-        var rect = (RectTransform)button.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
-        rect.sizeDelta = new Vector2(76f, 34f);
-        rect.anchoredPosition = new Vector2(-14f, 14f);
     }
 
     private bool localReady;
@@ -826,6 +837,9 @@ public class RoomSetupView : UIView
 
     private bool chatTabOpen;
 
+    // 채팅 탭이 닫혀 있는 동안 온 글은 줄을 만들지 않고 이 표시만 켜 둔다. 줄은 탭을 열 때 한꺼번에 그린다
+    private bool chatLogDirty;
+
     private void InitChat()
     {
         if (chatLineTemplate != null) chatLineTemplate.gameObject.SetActive(false);
@@ -871,6 +885,7 @@ public class RoomSetupView : UIView
         if (chat)
         {
             SetActive(chatTabDot, false);
+            if (chatLogDirty) RebuildChatLog();
             ScrollChatToEnd();
         }
         RefreshAll();
@@ -899,14 +914,29 @@ public class RoomSetupView : UIView
 
     private void OnChatMessage(ChatMessage message)
     {
-        AddChatLine(message);
+        // 닫힌 탭 안의 글자(TMP)는 크기를 잴 수 없어, 줄을 먼저 만들다 오류가 나면 점까지 켜지지 않았다.
+        // 그래서 닫혀 있을 때는 줄을 만들지 않고 점부터 켠다 (InGameChatView와 같은 방식)
+        if (chatTabOpen) AddChatLine(message);
+        else
+        {
+            chatLogDirty = true;
+            if (!message.IsLocal) SetActive(chatTabDot, true);
+        }
         ShowBubble(message);
-        if (!chatTabOpen && !message.IsLocal) SetActive(chatTabDot, true);
+    }
+
+    // 차단하거나 풀어서 보일 글이 달라졌다. 떠 있는 말풍선도 내린다 (v1.4.1 9-2)
+    private void OnChatHistoryChanged()
+    {
+        foreach (var r in slots) HideBubble(r);
+        if (chatTabOpen) RebuildChatLog();
+        else chatLogDirty = true;
     }
 
     private void RebuildChatLog()
     {
         if (chatContent == null || chatLineTemplate == null) return;
+        chatLogDirty = false;
         for (int i = chatContent.childCount - 1; i >= 0; i--)
         {
             var child = chatContent.GetChild(i);
@@ -930,11 +960,18 @@ public class RoomSetupView : UIView
         row.GetComponent<HorizontalLayoutGroup>().childAlignment = message.IsLocal ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
 
         var bubble = row.Find("Bubble");
-        bubble.GetComponent<Image>().color = message.IsLocal ? UIPalette.ReadyBg : ChatOtherBg;
+        Image bubbleImage = bubble.GetComponent<Image>();
+        bubbleImage.color = message.IsLocal ? UIPalette.ReadyBg : ChatOtherBg;
         var nameText = bubble.Find("Name").GetComponent<TMP_Text>();
         var bodyText = bubble.Find("Body").GetComponent<TMP_Text>();
         string time = Loc.T("{0}시{1}분", message.Time.ToString("HH"), message.Time.ToString("mm"));
         nameText.text = $"<color={UIPalette.Hex(UIPalette.PlayerColor(message.ColorIndex))}>●</color> {Escape(message.Sender)}  <size=80%>{time}</size>";
+
+        // 다른 사람의 이름을 누르면 플레이어 정보 창 (v1.4.1 9번)
+        long senderId = message.PlayerId;
+        string sender = message.Sender;
+        PlayerInfoPopup.SetClick(nameText, message.IsLocal || senderId == 0 ? null
+            : (Action)(() => PlayerInfoPopup.ShowRoomPlayer(senderId, sender, bubbleImage, nameText)));
         bodyText.text = message.Text;
         bodyText.richText = false;
 

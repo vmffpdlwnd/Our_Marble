@@ -1,6 +1,6 @@
 # 로비 채팅 서버
 
-로비 전체 채팅(v1.4.0)을 맡는 Cloudflare Worker입니다. 규칙과 구조는 [`docs/기획서.md`](../../docs/기획서.md)의 "대화 시스템 (v1.4 계획)"에 있습니다.
+로비 전체 채팅(v1.4.0)과 음성 중계 접속 정보 발급(v1.4.1)을 맡는 Cloudflare Worker입니다. 규칙과 구조는 [`docs/기획서.md`](../../docs/기획서.md)의 "대화 시스템 (v1.4 계획)"에 있습니다.
 
 - Worker(`src/index.js`의 `fetch`)가 `/lobby` WebSocket 연결을 받아 Durable Object 채팅방 하나(`LobbyChatRoom`)에 넘깁니다.
 - 채팅방은 받은 메시지를 지금 로비에 있는 사람 모두에게 뿌리기만 합니다. 글자 수(60자), 도배 제한, 욕설 가리기(`src/filter.js`)는 여기서 합니다.
@@ -24,6 +24,18 @@
 | 서버 → 클라이언트 | `{ "t": "error", "code": "rate" \| "muted" \| "auth", "wait": 3000 }` | 너무 빠름(1초에 한 번), 도배로 30초 막힘(10초에 5번 넘음), 계정 확인 전 |
 
 끊는 코드: `4001` 같은 계정이 다른 곳에서 접속, `4003` 계정 확인 실패, `4004` 온라인 차단, `4008` 계정 확인 시간 초과
+
+## 음성 중계(TURN)
+
+대기방과 인게임 음성은 서로 직접 연결하고, 직접 연결이 막히는 네트워크만 Cloudflare Realtime TURN이 중계합니다. 클라이언트(`Voice/VoiceIce`)가 음성에 참여할 때 `POST /turn`을 `X-Authorization: <PlayFab 세션 티켓>` 헤더로 부르면, Worker가 계정을 확인하고 4시간짜리 접속 정보(`{ "iceServers": [...] }`)를 돌려줍니다. 계정마다 1분에 5번까지입니다. 받지 못하면 클라이언트는 직접 연결만 씁니다.
+
+처음 한 번 TURN 키를 만들어 Worker의 비밀 값으로 넣습니다.
+
+1. Cloudflare 대시보드 → Realtime → TURN Server → TURN 키를 만듭니다. 키 ID와 API 토큰이 나오고, 토큰은 이때만 보입니다.
+2. 이 폴더에서 `npx wrangler secret put TURN_KEY_ID`, `npx wrangler secret put TURN_KEY_API_TOKEN`을 실행해 값을 붙여 넣습니다.
+3. `npx wrangler deploy`
+
+키와 토큰은 저장소에 두지 않습니다. 내 PC에서 시험할 때는 `.dev.vars`에 `TURN_KEY_ID=...`, `TURN_KEY_API_TOKEN=...`을 넣습니다. TURN은 매달 1,000GB까지 무료이고 넘으면 GB당 요금이 있습니다(바뀔 수 있으니 대시보드에서 확인).
 
 ## 처음 한 번
 

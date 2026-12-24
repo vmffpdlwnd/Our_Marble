@@ -29,7 +29,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public const string NetworkVersion = "6";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.7";
+    public const string CodeRevision = "11-3.8";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -119,6 +119,12 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>내가 하던 게임 방을 계정에 기억하는 쪽 (v1.3.3 접속 규칙 2). 다른 기기에서도 이어하기가 보이고, 그 게임이 끝나기 전에는 다른 게임에 못 들어간다</summary>
     public PlayingRoom Playing { get; private set; }
 
+    /// <summary>업적 진행도를 계정(PlayFab 플레이어 데이터)에 저장하고 불러오는 쪽 (v1.4.1 8번). 게임 결과 창이 한 판을 알린다</summary>
+    public AchievementService Achievements { get; private set; }
+
+    /// <summary>친구와 차단 목록 (v1.4.1 9번). 지금은 이 기기에 계정별로 임시 저장한다. v1.4.2에서 PlayFab으로 옮긴다</summary>
+    public FriendService Friends { get; private set; }
+
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
 
@@ -156,6 +162,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Profile = new PlayFabProfile(Identity, Add);
         Device = new LoginDevice(Identity, Add);
         Playing = new PlayingRoom(Identity, Add);
+        Achievements = new AchievementService(Identity, Add);
+        Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
+        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore()); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
+        Friends.Changed += ChatService.RefreshHidden;
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -164,6 +175,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Profile.ResetForAccountChange();
             Device.NewLogin();
             Playing.NewLogin();
+            Achievements.NewLogin(); // 이전 계정의 진행도가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
@@ -322,12 +334,16 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         // 방 목록보다 먼저 읽어야 첫 목록부터 이어하기가 보인다. 읽지 못하면 지금 값을 그대로 쓴다.
         await Playing.LoadAsync();
 
+        // 업적 진행도(v1.4.1 8번)를 계정에서 읽는다. 읽지 못해도 접속은 계속한다. (게임 결과 창이 뜰 때 한 번 더 읽어 본다)
+        await Achievements.LoadAsync();
+
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)
         AuthenticationValues auth = await Identity.CreatePhotonAuthAsync(AppIdFusion);
         if (auth == null)
         {
             Add("PlayFab 인증을 받지 못해 Photon에 연결하지 않습니다");
+            ErrorLog.Connection("PlayFab 인증 실패", Identity.LastError);
             await Disconnect();
             return false;
         }
@@ -342,6 +358,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         catch (Exception e)
         {
             Add("로비 입장 오류: " + e.Message);
+            ErrorLog.Connection("로비 입장 실패", e.Message);
             await Disconnect();
             return false;
         }
@@ -349,6 +366,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (!result.Ok)
         {
             Add($"로비 입장 실패: {result.ShutdownReason} {result.ErrorMessage}");
+            ErrorLog.Connection("로비 입장 실패", $"{result.ShutdownReason} {result.ErrorMessage}");
             await Disconnect();
             return false;
         }
@@ -460,6 +478,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (auth == null)
         {
             Add("PlayFab 인증을 받지 못해 방에 들어가지 못했습니다");
+            ErrorLog.Connection("PlayFab 인증 실패", Identity.LastError);
             await Disconnect();
             return StartResult.Failed;
         }
@@ -486,6 +505,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         catch (Exception e)
         {
             Add("방 시작 오류: " + e.Message);
+            ErrorLog.Connection("방 시작 실패", e.Message);
             await Disconnect();
             return StartResult.Failed;
         }
@@ -493,6 +513,10 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         if (!result.Ok)
         {
             Add($"방 시작 실패: {result.ShutdownReason} {result.ErrorMessage}");
+            // 닫혔거나 가득 찼거나 사라진 방은 흔히 있는 일이라 모으지 않는다
+            string reason = result.ShutdownReason.ToString();
+            if (reason != "GameClosed" && reason != "GameIsFull" && reason != "GameNotFound")
+                ErrorLog.Connection("방 시작 실패", $"{reason} {result.ErrorMessage}");
             await Disconnect();
             return StartResult.Failed;
         }
@@ -530,12 +554,15 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// </summary>
     private async Task<MaintenanceCheck> CheckMaintenanceAsync()
     {
-        PlayFabRest.Result result = await Identity.CallAsync("/Client/GetTitleData", new { Keys = new[] { MaintenanceRules.TitleDataKey } });
+        // 점검 표시와 게임 안 업데이트 값(GameLive, v1.4.1 6번)을 한 번에 읽는다
+        PlayFabRest.Result result = await Identity.CallAsync("/Client/GetTitleData", new { Keys = new[] { MaintenanceRules.TitleDataKey, GameLiveRules.TitleDataKey } });
         if (!result.Ok)
         {
             Add($"점검 표시를 읽지 못해 평소처럼 연결합니다 ({result.ErrorCode})");
             return MaintenanceCheck.Open;
         }
+
+        LoadGameLive((string)result.Data?["Data"]?[GameLiveRules.TitleDataKey]);
 
         string json = (string)result.Data?["Data"]?[MaintenanceRules.TitleDataKey];
         MaintenanceCheck check = MaintenanceRules.Evaluate(json, MaintenanceRules.ParseNetworkVersion(NetworkVersion));
@@ -549,6 +576,27 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         }
 #endif
         return check;
+    }
+
+    /// <summary>
+    /// 게임 안 업데이트로 받은 값 (공지, 봇과 순위 보정 숫자). 읽지 못했으면 마지막으로 읽은 값, 한 번도 못 읽었으면 빈 값(기본값)이다. (v1.4.1 6번)
+    /// </summary>
+    public GameLiveData Live { get; private set; } = GameLiveData.Empty;
+
+    private string lastLiveJson; // 같은 값이면 다시 걸지 않는다
+
+    // 키가 없으면 빈 값이라, Title Data에서 키를 지우면 기본값으로 돌아간다
+    private void LoadGameLive(string json)
+    {
+        json = json ?? "";
+        if (json == lastLiveJson) return;
+
+        lastLiveJson = json;
+        Live = GameLiveRules.Parse(json);
+        GameLiveRules.Apply(Live);
+        Add(json.Length == 0
+            ? "게임 안 업데이트 값 없음 (기본값)"
+            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종)");
     }
 
     /// <summary>
@@ -733,6 +781,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
     private void Update()
     {
+        ErrorLog.Tick(Identity); // 모아 둔 오류 보내기 (v1.4.1 4번). 다른 처리에서 예외가 나도 보내지도록 맨 앞에 둔다
+
         LobbyBridge.Tick(); // 방 안이 아닐 때도 돈다 (로비 연결이 끊겨 있으면 스스로 다시 연결한다)
 
         // 온라인으로 있는 동안(로비, 대기방, 게임) 다른 기기가 같은 계정으로 로그인했는지 몇십 초마다 확인한다 (v1.3.3 접속 규칙 1)
@@ -827,7 +877,10 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 연결이 완성된 뒤에 끊긴 경우만 "끊김"으로 알린다
         if (previous == ConnectionState.InLobby || previous == ConnectionState.InSession)
+        {
+            ErrorLog.Connection("연결 끊김", $"{reason} ({previous})");
             ConnectionLost?.Invoke(previous, reason);
+        }
     }
 
     /// <summary>개발용: 예기치 않은 연결 끊김을 흉내 낸다. (우리가 끊는 게 아니라서 끊김 처리가 실제처럼 동작한다)</summary>
@@ -851,6 +904,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     {
         if (r != runner) return;
         Add("연결 실패: " + reason);
+        ErrorLog.Connection("서버 연결 실패", reason.ToString());
     }
 
     public void OnConnectRequest(NetworkRunner r, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
@@ -880,4 +934,16 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 #pragma warning disable CS0618
     public void OnUserSimulationMessage(NetworkRunner r, SimulationMessagePtr message) { }
 #pragma warning restore CS0618
+
+    // 친구와 차단 목록의 임시 저장소 (v1.4.1 9번). v1.4.2에서 PlayFab 저장으로 바꾼다
+    private sealed class PrefsFriendStore : FriendService.IStore
+    {
+        public string Load(string key) => PlayerPrefs.GetString(key, "");
+
+        public void Save(string key, string value)
+        {
+            PlayerPrefs.SetString(key, value);
+            PlayerPrefs.Save();
+        }
+    }
 }

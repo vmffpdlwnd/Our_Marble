@@ -6,6 +6,7 @@ public struct SanctionState
 {
     public int Level;               // 경고 단계 0~7 (-1: 없음)
     public DateTimeOffset? Until;   // 제재가 끝나는 시각. 없으면 null
+    public string Reason;            // 왜 걸렸는지: "mismatch", "void", "report"
 
     public static SanctionState None => new SanctionState { Level = -1 };
 
@@ -40,6 +41,9 @@ public static class SanctionRules
     public const int MaxLevel = 7;
     public const int FirstOnlineBanLevel = 4;
 
+    /// <summary>운영자가 신고를 보고 건 제재 (신고 관리 창). 안내 글이 맞대조 제재와 다르다</summary>
+    public const string ReportReason = "report";
+
     /// <summary>
     /// 저장된 값(JSON)을 읽는다. 예: { "level": 2, "until": 1765262400000, "progress": 1, "reason": "mismatch", "voids": [] }
     /// 값이 없거나 깨졌으면 제재가 없는 것으로 본다. (운영자가 손으로 고친 값이 깨져도 게임을 못 하게 만들지 않으려고)
@@ -61,6 +65,7 @@ public static class SanctionRules
         {
             Level = level,
             Until = until > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(until) : (DateTimeOffset?)null,
+            Reason = value["reason"]?.ToString() ?? "",
         };
     }
 

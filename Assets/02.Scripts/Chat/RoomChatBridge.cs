@@ -37,12 +37,15 @@ public static class RoomChatBridge
     private static void Receive(long playerId, string content)
     {
         Who(playerId, out string name, out int colorIndex);
+        PhotonConnection photon = PhotonConnection.Instance;
         ChatService.Room.Receive(new ChatMessage
         {
             Sender = name,
             ColorIndex = colorIndex,
             Text = content,
             IsLocal = playerId == LocalPlayer.Id,
+            PlayerId = playerId, // 이름을 누르면 플레이어 정보 (v1.4.1 9번)
+            AccountId = photon == null || photon.OfflineMode ? null : photon.LobbyBridge.AccountIdOf(playerId), // 차단한 사람인지 볼 때 쓴다 (v1.4.1 9-2)
         });
     }
 
@@ -50,7 +53,7 @@ public static class RoomChatBridge
     /// 보낸 사람의 닉네임과 색. 게임 중이면 게임 상태(말 색과 같은 순서)를, 아니면 대기방 정보(자리 순서)를 본다.
     /// 재접속으로 게임에 바로 들어와 대기방 정보가 없어도 게임 상태로 찾는다. 둘 다 없으면 "알 수 없음".
     /// </summary>
-    private static void Who(long playerId, out string name, out int colorIndex)
+    internal static void Who(long playerId, out string name, out int colorIndex)
     {
         if (UIManager.Instance != null && GameManager.Instance != null && GameManager.Instance.gameState != null)
         {
