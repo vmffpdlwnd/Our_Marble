@@ -228,7 +228,7 @@
     {
       "id": 204,
       "boardIndex": 4,
-      "cityName": "기가커피",
+      "cityName": "스타벅차",
       "canBuild": false,
       "landPrice": 200000,
       "buildCosts": [0, 0, 0],
@@ -318,7 +318,7 @@
     {
       "id": 217,
       "boardIndex": 17,
-      "cityName": "맥도날두",
+      "cityName": "맥도네이도",
       "canBuild": true,
       "landPrice": 180000,
       "buildCosts": [100000, 200000, 300000],
@@ -345,7 +345,7 @@
     {
       "id": 221,
       "boardIndex": 21,
-      "cityName": "놋데리아",
+      "cityName": "미스테리아",
       "canBuild": true,
       "landPrice": 200000,
       "buildCosts": [100000, 200000, 300000],
@@ -381,7 +381,7 @@
     {
       "id": 226,
       "boardIndex": 26,
-      "cityName": "베스킨32",
+      "cityName": "베스킨라빈손",
       "canBuild": true,
       "landPrice": 250000,
       "buildCosts": [150000, 300000, 450000],
@@ -399,7 +399,7 @@
     {
       "id": 229,
       "boardIndex": 29,
-      "cityName": "컵컵케이크",
+      "cityName": "공짜티",
       "canBuild": true,
       "landPrice": 300000,
       "buildCosts": [150000, 300000, 450000],
