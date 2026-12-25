@@ -107,7 +107,6 @@ UI 크기	UI size
 나가기	Exit
 취소	Cancel
 변경	Edit
-선택됨	Selected
 방 이름	Room name
 방 이름을 입력해 주세요	Enter a room name
 최대 인원	Max players
@@ -273,7 +272,6 @@ UI 크기	UI size
 100,000원	₩100,000
 
 # ── 보강: 빠져 있던 글 ──
-마음에 드는 그림을 눌러 바꿔 보세요	Click a picture to change it
 아직 메시지가 없어요\n첫 인사를 남겨 보세요	No messages yet\nSay hello!
 게임을 시작하기 전에 설정을 확인해 주세요	Check the settings before you start
 모든 플레이어가 준비를 마치면 게임을 시작할 수 있어요	You can start once all players are ready
@@ -344,7 +342,6 @@ BBG치킨	BBG Chicken
 기부금 수령	Collect donations
 세계여행	World Tour
 칸 이동	Move tiles
-무인도 표류	Castaway
 시공의 폭풍에 휩쓸려 무인도에 표류했다.\n옆엔 배구공 ‘왓슨’뿐이다.	A space-time storm left you stranded on an island.\nYour only friend is a volleyball named Watson.
 고객 감사금	Customer Tip
 친절한 배달에 감동한 고객이 팁을 지급했다.	A happy customer tipped you for a kind delivery.
@@ -387,6 +384,48 @@ BBG치킨	BBG Chicken
 황금열쇠 {0}	Golden Key {0}
 땅 {0}	Property {0}
 플레이어 {0}	Player {0}
+
+# ── 게임 화면: 세계여행 맵의 카드 (v1.4.2 2번, CardDisplay) ──
+불시착	Crash Landing
+비행기가 외딴섬에 불시착했다.\n무인도로 바로 간다.	Your plane crash-landed on a remote island.\nGo straight to the Island.
+환전 대박	Exchange Jackpot
+환율이 올랐다! 남은 외화를 바꿔 돈을 번다.	The exchange rate jumped! You make money on your leftover currency.
+수하물 초과	Excess Baggage
+짐이 너무 무겁다. 초과 요금을 낸다.	Your bags are too heavy. Pay the extra fee.
+귀국 항공편	Flight Home
+집으로 가는 비행기에 올랐다.\n출발 칸으로 간다.	You board a flight home.\nGo to Start.
+길을 잘못 들었어	Wrong Turn
+지도를 거꾸로 봤다. 3칸 뒤로 간다.	You held the map upside down. Move back 3 tiles.
+급행열차	Express Train
+급행열차를 잡아탔다. 3칸 앞으로 간다.	You caught the express. Move forward 3 tiles.
+세계일주 티켓	Round-the-World Ticket
+세계일주 티켓에 당첨됐다.\n세계여행 칸으로 이동한다.	You won a round-the-world ticket.\nGo to World Tour.
+봉사 여행 후원	Volunteer Trip Fund
+봉사 여행에 후원금이 모였다.\n기부금 수령 칸으로 이동한다.	Donations came in for your volunteer trip.\nGo to Collect donations.
+국제 구호 모금	Global Relief Drive
+구호 모금에 함께하기로 했다.\n기부금 납부 칸으로 이동한다.	You decide to join a relief drive.\nGo to Donate.
+여행 중 생일	Birthday Abroad
+여행지에서 생일을 맞았다! 모두에게서 축하금을 받는다.	It's your birthday on the road! Collect a gift from every player.
+기념품 한턱	Souvenir Treat
+모두에게 기념품을 돌린다. 모두에게 돈을 준다.	You bring souvenirs for everyone. Pay every player.
+태풍 피해 복구	Typhoon Repairs
+태풍이 지나갔다.\n건물 하나당 수리비를 낸다.	A typhoon passed through.\nPay a fee for each building.
+탑승권 뒤바뀜	Boarding Pass Mix-up
+탑승권이 뒤바뀌었다!\n무작위 상대와 자리를 바꾼다.	Boarding passes got swapped!\nSwap places with a random player.
+축제 성수기	Festival Season
+축제 기간! 내 땅 하나를 골라\n다음 통행료를 2배로 받는다.	Festival time! Choose one of your lands.\nIts next toll is doubled.
+VIP 여행 패스	VIP Travel Pass
+VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는다.	You got a VIP pass!\nSkip one toll on another player's land.
+얼리버드 할인	Early Bird Deal
+얼리버드 할인을 잡았다!\n남의 땅 통행료를 한 번 절반만 낸다.	You grabbed an early bird deal!\nPay half of one toll on another player's land.
+구조 수상비행기	Rescue Seaplane
+수상비행기를 예약해 두었다.\n무인도에 갇히면 바로 탈출한다.	A rescue seaplane is booked.\nIf you're stuck on the island, escape at once.
+외교 여권	Diplomatic Passport
+외교 여권을 받았다.\n내 땅이 인수될 때 한 번 막는다.	You got a diplomatic passport.\nBlock one takeover of your land.
+현지 건설 제휴	Local Partner
+현지 건설사가 할인을 약속했다.\n건설할 때 건설비를 절반만 낸다.	A local builder promised a discount.\nPay half the cost when you build.
+해외 수당	Overseas Allowance
+해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.	Your overseas allowance came in.\nYour next salary is doubled.
 
 # ── 게임 화면: 카드 뽑기, 주사위, 무인도 ──
 보관 가능	Keepable
@@ -652,8 +691,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 
 # ── 음성 채팅 (v1.4.1) ──
 음성	Voice
-음성 켜짐	Voice on
-마이크 꺼짐	Mic off
 음성 채팅	Voice chat
 참여하면 같은 방에서 음성에 참여한 사람과 이야기해요	Join to talk with others in this room who joined voice
 마이크를 허용해 주세요	Please allow the microphone
@@ -775,7 +812,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 풀네임 복사	Copy full name
 친구의 풀네임 (예: 철수#C2A9)	Friend's full name (e.g. Alex#C2A9)
 친구 추가	Add friend
-차단 목록	Blocked
 차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요	You haven't blocked anyone. Blocking hides that player's chat and voice
 내 풀네임: 아직 저장되지 않았어요	My full name: not saved yet
 내 풀네임: {0}	My full name: {0}
@@ -815,45 +851,3 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 한 번 더 누르면 친구에서 삭제해요	Press again to remove this friend
 풀네임으로 추가하는 기능은 준비 중이에요. 채팅이나 대기방에서 이름을 눌러 추가해 주세요	Adding by full name is coming soon. For now, tap a name in chat or a waiting room to add them
 아직 친구가 없어요. 채팅이나 대기방에서 이름을 눌러 추가해 보세요	No friends yet. Tap a name in chat or a waiting room to add one
-
-# ── 세계여행 황금열쇠 카드 (v1.4.2 2번, CardDisplay) ──
-불시착	Crash Landing
-비행기가 외딴섬에 불시착했다.\n무인도로 바로 간다.	Your plane crash-landed on a remote island.\nGo straight to the Desert Island.
-환전 대박	Exchange Jackpot
-환율이 올랐다! 남은 외화를 바꿔 돈을 번다.	The exchange rate jumped! You make money on your leftover currency.
-수하물 초과	Excess Baggage
-짐이 너무 무겁다. 초과 요금을 낸다.	Your bags are too heavy. Pay the extra fee.
-귀국 항공편	Flight Home
-집으로 가는 비행기에 올랐다.\n출발 칸으로 간다.	You board a flight home.\nGo to Start.
-길을 잘못 들었어	Wrong Turn
-지도를 거꾸로 봤다. 3칸 뒤로 간다.	You held the map upside down. Move back 3 spaces.
-급행열차	Express Train
-급행열차를 잡아탔다. 3칸 앞으로 간다.	You caught the express. Move forward 3 spaces.
-세계일주 티켓	Round-the-World Ticket
-세계일주 티켓에 당첨됐다.\n세계여행 칸으로 이동한다.	You won a round-the-world ticket.\nGo to World Tour.
-봉사 여행 후원	Volunteer Trip Fund
-봉사 여행에 후원금이 모였다.\n기부금 수령 칸으로 이동한다.	Donations poured in for your volunteer trip.\nGo to the Donation payout space.
-국제 구호 모금	Global Relief Drive
-구호 모금에 함께하기로 했다.\n기부금 납부 칸으로 이동한다.	You decide to join a relief drive.\nGo to the Donation payment space.
-여행 중 생일	Birthday Abroad
-여행지에서 생일을 맞았다! 모두에게서 축하금을 받는다.	It's your birthday on the road! Everyone gives you a gift.
-기념품 한턱	Souvenir Treat
-모두에게 기념품을 돌린다. 모두에게 돈을 준다.	You bring souvenirs for everyone. Pay each player.
-태풍 피해 복구	Typhoon Repairs
-태풍이 지나갔다.\n건물 하나당 수리비를 낸다.	A typhoon passed through.\nPay repairs for each building.
-탑승권 뒤바뀜	Boarding Pass Mix-up
-탑승권이 뒤바뀌었다!\n무작위 상대와 자리를 바꾼다.	Boarding passes got swapped!\nSwap places with a random player.
-축제 성수기	Festival Season
-축제 기간! 내 땅 하나를 골라\n다음 통행료를 2배로 받는다.	Festival time! Pick one of your properties\nto collect double toll once.
-VIP 여행 패스	VIP Travel Pass
-VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는다.	You got a VIP pass!\nSkip one toll on another player's land.
-얼리버드 할인	Early Bird Deal
-얼리버드 할인을 잡았다!\n남의 땅 통행료를 한 번 절반만 낸다.	You grabbed an early bird deal!\nPay half toll once.
-구조 수상비행기	Rescue Seaplane
-수상비행기를 예약해 두었다.\n무인도에 갇히면 바로 탈출한다.	You booked a seaplane.\nEscape the Desert Island at once.
-외교 여권	Diplomatic Passport
-외교 여권을 받았다.\n내 땅이 인수될 때 한 번 막는다.	You got a diplomatic passport.\nBlock one takeover of your land.
-현지 건설 제휴	Local Partner
-현지 건설사가 할인을 약속했다.\n건설할 때 건설비를 절반만 낸다.	A local builder promised a discount.\nPay half to build.
-해외 수당	Overseas Allowance
-해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.	Your overseas allowance came in.\nYour next salary is doubled.
