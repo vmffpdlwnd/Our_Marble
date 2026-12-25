@@ -416,7 +416,7 @@ public class GameManager : Singleton<GameManager>
         if (IsLocalPlayerTurn())
         {
             if (IsLocalNewbieAutoPhase(GameMessageType.DESTINATION_CHOSEN))
-                screen.ShowToast("뉴비 옵션: 세계여행 목적지는 자동으로 골라요");
+                screen.ShowToast(StageText.Of("뉴비 옵션: 세계여행 목적지는 자동으로 골라요"));
             else
                 screen.ShowChooseDestinationPopup();
         }

@@ -168,6 +168,8 @@ public class DiceRollView : UIView
 
         islandSequence?.Kill();
         RestoreIslandLook();
+        var status = islandStatus.transform.Find("StatusText");
+        if (status != null) Loc.Bind(status.GetComponent<TMP_Text>(), StageText.Of("무인도")); // 맵마다 칸 이름이 다르다
         group.alpha = 1f;
         if (number != null) number.localScale = Vector3.one;
 
@@ -265,7 +267,7 @@ public class DiceRollView : UIView
             .AppendCallback(() =>
             {
                 foreach (var part in islandTurnParts) SetActive(part, false);
-                if (islandStatusText != null) { islandStatusText.text = Loc.T("무인도 탈출!"); islandStatusText.color = EscapeText; }
+                if (islandStatusText != null) { islandStatusText.text = Loc.T(StageText.Of("무인도 탈출!")); islandStatusText.color = EscapeText; }
                 if (islandBg != null) islandBg.color = EscapeBg;
                 if (islandStroke != null) islandStroke.color = EscapeStroke;
                 if (islandIcon != null) islandIcon.color = EscapeText;

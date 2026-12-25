@@ -27,10 +27,18 @@ public class IslandEscapeView : UIView
         cardSubText = Find<TMP_Text>(w + "Options/CardButton/SubText");
     }
 
+    // 창 제목은 프리팹에 적힌 글이라, 맵에 맞는 이름으로 다시 묶는다
+    private void BindTitle()
+    {
+        var title = transform.Find("IslandEscapePopup/Window/Header/TitleText");
+        if (title != null) Loc.Bind(title.GetComponent<TMP_Text>(), StageText.Of("무인도 탈출"));
+    }
+
     /// <summary>현금이 부족하면 비용 지불, 탈출권이 없으면 카드 사용이 비활성화된다.</summary>
     public void Show(int turnsRemaining, long escapeCost, long cash, int escapeCardCount,
                      Action onDouble, Action onPay, Action onUseCard)
     {
+        BindTitle();
         if (turnText != null) turnText.text = turnsRemaining.ToString();
 
         if (paySubText != null)
@@ -38,7 +46,7 @@ public class IslandEscapeView : UIView
         if (payButton != null) payButton.interactable = cash >= escapeCost;
 
         bool hasCard = escapeCardCount > 0;
-        if (cardSubText != null) cardSubText.text = hasCard ? Loc.T("무인도 탈출권 <b>{0}장</b>", escapeCardCount) : Loc.T("보유한 카드 없음");
+        if (cardSubText != null) cardSubText.text = hasCard ? Loc.T(StageText.Of("무인도 탈출권 <b>{0}장</b>"), escapeCardCount) : Loc.T("보유한 카드 없음");
         if (cardButton != null) cardButton.interactable = hasCard;
 
         SetActive(payButton != null ? payButton.gameObject : null, true);
@@ -54,6 +62,7 @@ public class IslandEscapeView : UIView
     /// </summary>
     public void ShowHeldCardChoice(int turnsRemaining, string cardName, Action onDouble, Action onUseCard)
     {
+        BindTitle();
         if (turnText != null) turnText.text = turnsRemaining.ToString();
         if (cardSubText != null) cardSubText.text = cardName;
         if (cardButton != null) cardButton.interactable = true;

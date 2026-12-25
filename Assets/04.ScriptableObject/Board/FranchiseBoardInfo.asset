@@ -116,4 +116,6 @@ MonoBehaviour:
   planeImage: {fileID: 21300000, guid: 79d019be18fb4561a0ee1116abc3d8cb, type: 3}
   cloud0Image: {fileID: 21300000, guid: 1ae6dd38d96c44bf9ec6a4ecb2a97b40, type: 3}
   cloud1Image: {fileID: 21300000, guid: a8bcc4d2f1a54954a207bd31aec03dde, type: 3}
+  islandOffset: {x: -0.3, y: 0}
+  worldTravelOffset: {x: 0.3, y: 0.25}
   cardImages: []

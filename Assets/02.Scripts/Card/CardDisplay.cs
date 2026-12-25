@@ -3,12 +3,14 @@ using UnityEngine;
 
 /// <summary>
 /// 황금열쇠 카드를 화면에 보여 줄 때의 이름, 설명, 그림. (v1.4.2 2번)
-/// 카드 덱은 두 맵이 같이 쓰므로 에셋과 규칙은 그대로 두고, 세계여행 맵(mapId 1)에서만 보이는 것을 바꾼다.
+/// 카드 덱은 두 맵이 같이 쓰므로 에셋과 규칙은 그대로 두고, 맵마다 보이는 것만 바꾼다.
+/// 도시 탐험(mapId 1)은 20장 모두, 프랜차이즈 거리(mapId 2)는 칸 이름(StageText)이 나오는 카드만 다르다.
 /// 다른 맵과 표에 없는 카드는 카드 에셋의 값을 그대로 쓴다.
 /// </summary>
 public static class CardDisplay
 {
     private const int WorldMapId = 1;
+    private const int FranchiseMapId = 2;
 
     private readonly struct Look
     {
@@ -67,9 +69,19 @@ public static class CardDisplay
                        "해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.") },
     };
 
-    public static string Name(CardData card) => Loc.T(TryGetWorld(card, out Look look) ? look.Name : card.cardName);
+    private static readonly Dictionary<int, Look> Franchise = new Dictionary<int, Look>
+    {
+        { 0, new Look("무인도 표류",
+                       "시공의 폭풍에 휩쓸려 무인도에 표류했다.\n가게는 영업정지!") },
+        { 6, new Look("해외 출장",
+                       "해외 지점 시찰 명령이 떨어졌다.\n배달 출장 칸으로 이동한다.") },
+        { 16, new Look("구조 헬기",
+                       "구조 헬기를 불러 두었다.\n영업정지를 당하면 바로 풀려난다.") },
+    };
 
-    public static string Description(CardData card) => Loc.T(TryGetWorld(card, out Look look) ? look.Description : card.description);
+    public static string Name(CardData card) => Loc.T(TryGetLook(card, out Look look) ? look.Name : card.cardName);
+
+    public static string Description(CardData card) => Loc.T(TryGetLook(card, out Look look) ? look.Description : card.description);
 
     /// <summary>맵의 카드 그림(BoardData). 없으면 카드 에셋의 그림</summary>
     public static Sprite Icon(CardData card)
@@ -80,10 +92,17 @@ public static class CardDisplay
 
     private static BoardData CurrentBoard => BoardManager.Instance != null ? BoardManager.Instance.BoardData : null;
 
-    private static bool TryGetWorld(CardData card, out Look look)
+    private static bool TryGetLook(CardData card, out Look look)
     {
         look = default;
         BoardData board = CurrentBoard;
-        return board != null && board.MapId == WorldMapId && World.TryGetValue(card.id, out look);
+        if (board == null) return false;
+
+        switch (board.MapId)
+        {
+            case WorldMapId:     return World.TryGetValue(card.id, out look);
+            case FranchiseMapId: return Franchise.TryGetValue(card.id, out look);
+            default:             return false;
+        }
     }
 }

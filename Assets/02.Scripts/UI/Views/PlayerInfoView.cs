@@ -283,7 +283,7 @@ public class PlayerInfoView : UIView
     public void RefreshTagText()
     {
         if (!string.IsNullOrEmpty(tagKey) && tagText != null) tagText.text = Loc.T(tagKey);
-        if (islandTurns > 0 && islandText != null) islandText.text = Loc.T("무인도 {0}턴", islandTurns);
+        if (islandTurns > 0 && islandText != null) islandText.text = Loc.T(StageText.Of("무인도 {0}턴"), islandTurns);
     }
 
     // ───── 신고 버튼 (v1.4.0) ─────
@@ -307,7 +307,7 @@ public class PlayerInfoView : UIView
     // ───── 무인도 배지 (v1.3.2) ─────
     // 무인도에 갇힌 동안 초상화 위 테두리에 남은 영업정지 턴을 보여 준다. 아래 테두리의 표시(뉴비, 봇 성향)와 겹치지 않게 위에 둔다.
     // 등수 배지를 복사해 코드로 만든다. (프리팹을 고치지 않는다)
-    private const float IslandBadgeWidth = 124f; // 표시(104)보다 넓게. "무인도 3턴"이 들어가야 한다
+    private const float IslandBadgeWidth = 144f; // 표시(104)보다 넓게. "영업정지 3턴"이 들어가야 한다
     private static readonly Color IslandBadgeColor = new Color32(142, 205, 255, 255); // 보드의 무인도 칸 색과 같다
     private Image islandBadge;
     private TMP_Text islandText;
@@ -329,7 +329,7 @@ public class PlayerInfoView : UIView
         EnsureIslandBadge();
         if (islandBadge == null) return;
         islandBadge.gameObject.SetActive(true);
-        if (islandText != null) islandText.text = Loc.T("무인도 {0}턴", turns);
+        if (islandText != null) islandText.text = Loc.T(StageText.Of("무인도 {0}턴"), turns);
     }
 
     private void EnsureIslandBadge()

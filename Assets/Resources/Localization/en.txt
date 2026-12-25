@@ -320,7 +320,7 @@ BBG치킨	BBG Chicken
 마마존스	Mama Jones
 열심당	Yeolsimdang
 미세스피자	Mrs. Pizza
-피자학원	Pizza School
+피자학원	Pizza Academy
 맥도날두	McDonaldu
 원썸카페	Onesome Cafe
 버거퀸	Burger Queen
@@ -426,6 +426,19 @@ VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는�
 현지 건설사가 할인을 약속했다.\n건설할 때 건설비를 절반만 낸다.	A local builder promised a discount.\nPay half the cost when you build.
 해외 수당	Overseas Allowance
 해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.	Your overseas allowance came in.\nYour next salary is doubled.
+
+# ── 게임 화면: 프랜차이즈 거리의 칸 이름과 카드 (v1.4.2 2번, StageText, CardDisplay) ──
+영업정지	Closed
+배달 출장	Delivery
+영업정지 {0}턴	Closed ({0})
+영업 재개	Reopen
+영업 재개!	Back in business!
+영업정지 해제권 <b>{0}장</b>	Reopen card <b>x{0}</b>
+뉴비 옵션: 배달 출장 목적지는 자동으로 골라요	Beginner Mode: your Delivery destination is picked for you
+무인도 표류	Castaway
+시공의 폭풍에 휩쓸려 무인도에 표류했다.\n가게는 영업정지!	A space-time storm left you stranded on an island.\nYour shop is Closed!
+해외 지점 시찰 명령이 떨어졌다.\n배달 출장 칸으로 이동한다.	You have been sent to inspect an overseas branch.\nGo to Delivery.
+구조 헬기를 불러 두었다.\n영업정지를 당하면 바로 풀려난다.	A rescue chopper is on call.\nIf your shop is Closed, reopen at once.
 
 # ── 게임 화면: 카드 뽑기, 주사위, 무인도 ──
 보관 가능	Keepable
@@ -557,7 +570,7 @@ VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는�
 칸:시댁치킨	In-Law
 칸:도미솔피자	Domisol
 칸:열심당	Yeolsim
-칸:피자학원	P. School
+칸:피자학원	Academy
 칸:원썸카페	Onesome
 칸:버거퀸	B. Queen
 칸:파파스터치	Papa's
@@ -751,8 +764,10 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 도착하면 3턴 동안 영업정지예요. 그 사이 더블이 나오면 풀려나고, 그 더블만큼 이동해요.	You're stuck for 3 turns. Roll doubles to get free and move by that roll.
 더블이 아니면 이동하지 못하고 남은 턴이 하나씩 줄어요.	Without doubles you stay put and the remaining turns count down.
 탈출권이 있으면 바로 빠져나올 수 있어요.	An escape ticket lets you leave right away.
+프랜차이즈 거리에서는 영업정지라고 나와요.	On Franchise Street it is called Closed.
 도착하면 다음 차례에 가고 싶은 칸을 골라 이동해요. 세계여행 칸은 고를 수 없어요.	Land here and pick any tile to travel to on your next turn. The World Tour tile itself can't be chosen.
 세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요.	After arriving by World Tour, your turn ends even if you rolled doubles.
+프랜차이즈 거리에서는 배달 출장이라고 나와요.	On Franchise Street it is called Delivery.
 세금과 기부금	Taxes and donations
 세무조사 칸에 도착하면 세금 100,000원을 내요. 현금이 모자라면 가진 만큼만 내요.	Land on the tax audit tile to pay 100,000 in tax. If you're short, you pay what you have.
 낸 세금은 적립금으로 쌓이고, 기부금 수령 칸에 도착한 사람이 쌓인 돈을 전부 받아요.	Paid taxes pile up as a fund, and whoever lands on the Collect donations tile takes it all.
