@@ -123,7 +123,7 @@ public class PurchasePopupView : UIView
             tileImage.color = image != null ? Color.white : placeholderColor; // 그림이 없으면 이전 땅 그림이 남지 않게 자리표시로 되돌린다
         }
         SetActive(imagePlaceholder, image == null);
-        if (tileNameText != null) tileNameText.text = tileName;
+        SetFitText(tileNameText, tileName);
         // 특수 칸(별 건설 없음): 선택 카드와 별 단계 대신 "특수 칸" 배지와 효과 설명을 보여준다. 살 수 있는 것은 땅(건물)뿐이다
         bool special = specialDescription != null;
         SetActive(stageTrackRoot, !special);
