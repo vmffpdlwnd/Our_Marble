@@ -1604,7 +1604,7 @@ public class LobbyManager : MonoBehaviour
     #region 내 정보
 
     // 내 정보 창 (v1.4.1 9번): 초상화와 닉네임 변경, 계정, 업적, 친구, 상점. 로비에서만 연다
-    // (방 안에서는 대기방이 로비를 덮어서 원래 안 눌리지만 막아 둔다. 옛 Canvas_PortraitPicker는 더 쓰지 않는다)
+    // (방 안에서는 대기방이 로비를 덮어서 원래 안 눌리지만 막아 둔다)
     private void OpenMyInfo()
     {
         if (Busy || !CanRequest || HasRoom) return;

@@ -107,7 +107,6 @@ UI 크기	UI size
 나가기	Exit
 취소	Cancel
 변경	Edit
-초상화 선택	Portrait
 선택됨	Selected
 방 이름	Room name
 방 이름을 입력해 주세요	Enter a room name
