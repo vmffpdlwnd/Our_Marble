@@ -569,16 +569,19 @@ VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는�
 칸:BBG치킨	BBG
 칸:시댁치킨	In-Law
 칸:도미솔피자	Domi-Sol
+칸:마마존스	Mama J's
 칸:열심당	Hard Work
 칸:피자학원	Academy
 칸:원썸카페	Lonesome
 칸:버거퀸	B. Queen
 칸:미스테리아	Mysteria
 칸:파파스터치	Dad's
+칸:쉐이크쉭	S. Shock
 칸:런던바게뜨	Baguette
 칸:베스킨라빈손	Robbed
 칸:던져도너츠	Throwin'
 칸:공짜티	Gotcha
+칸:설빵	Snow
 
 # ── 차례 표시 (영어는 이름과 붙여 쓴다) ──
 {0}님의 차례	{0}'s turn
