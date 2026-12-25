@@ -107,7 +107,6 @@ UI 크기	UI size
 나가기	Exit
 취소	Cancel
 변경	Edit
-선택됨	Selected
 방 이름	Room name
 방 이름을 입력해 주세요	Enter a room name
 최대 인원	Max players
@@ -273,7 +272,6 @@ UI 크기	UI size
 100,000원	₩100,000
 
 # ── 보강: 빠져 있던 글 ──
-마음에 드는 그림을 눌러 바꿔 보세요	Click a picture to change it
 아직 메시지가 없어요\n첫 인사를 남겨 보세요	No messages yet\nSay hello!
 게임을 시작하기 전에 설정을 확인해 주세요	Check the settings before you start
 모든 플레이어가 준비를 마치면 게임을 시작할 수 있어요	You can start once all players are ready
@@ -311,29 +309,29 @@ UI 크기	UI size
 서울	Seoul
 
 # ── 게임 화면: 2맵 가게 이름 (가상 프랜차이즈) ──
-노노치킨	Nono Chicken
-교교치킨	Gyogyo Chicken
-기가커피	Giga Coffee
-굽지마치킨	Gupjima Chicken
+노노치킨	No-No Chicken
+교교치킨	Kyo-Kyo Chicken
+스타벅차	Starbroke Coffee
+굽지마치킨	No-Bake Chicken
 BBG치킨	BBG Chicken
-시댁치킨	In-Law Chicken
-도미솔피자	Domisol Pizza
-피자헉	Pizza Huk
-마마존스	Mama Jones
-열심당	Yeolsimdang
+시댁치킨	Mother-in-Law Chicken
+도미솔피자	Domi-Sol Pizza
+피자헉	Pizza Huh?
+마마존스	Mama John's
+열심당	Hard Work Bakery
 미세스피자	Mrs. Pizza
-피자학원	Pizza School
-맥도날두	McDonaldu
-원썸카페	Onesome Cafe
+피자학원	Pizza Academy
+맥도네이도	McDonado
+원썸카페	Lonesome Cafe
 버거퀸	Burger Queen
-놋데리아	Notteria
-파파스터치	Papa's Touch
-쉐이크쉭	Shake Shik
+미스테리아	Mysteria Burger
+파파스터치	Dad's Touch
+쉐이크쉭	Shake Shock
 런던바게뜨	London Baguette
-베스킨32	Beskin 32
-던져도너츠	Toss Donuts
-컵컵케이크	Cupcup Cake
-설빵	Seolbbang
+베스킨라빈손	Basking Robbed
+던져도너츠	Throwin' Donuts
+공짜티	Gotcha Tea
+설빵	Snow Bread
 
 # ── 게임 화면: 칸 이름과 카드 ──
 출발	Start
@@ -344,7 +342,6 @@ BBG치킨	BBG Chicken
 기부금 수령	Collect donations
 세계여행	World Tour
 칸 이동	Move tiles
-무인도 표류	Castaway
 시공의 폭풍에 휩쓸려 무인도에 표류했다.\n옆엔 배구공 ‘왓슨’뿐이다.	A space-time storm left you stranded on an island.\nYour only friend is a volleyball named Watson.
 고객 감사금	Customer Tip
 친절한 배달에 감동한 고객이 팁을 지급했다.	A happy customer tipped you for a kind delivery.
@@ -387,6 +384,61 @@ BBG치킨	BBG Chicken
 황금열쇠 {0}	Golden Key {0}
 땅 {0}	Property {0}
 플레이어 {0}	Player {0}
+
+# ── 게임 화면: 세계여행 맵의 카드 (v1.4.2 2번, CardDisplay) ──
+불시착	Crash Landing
+비행기가 외딴섬에 불시착했다.\n무인도로 바로 간다.	Your plane crash-landed on a remote island.\nGo straight to the Island.
+환전 대박	Exchange Jackpot
+환율이 올랐다! 남은 외화를 바꿔 돈을 번다.	The exchange rate jumped! You make money on your leftover currency.
+수하물 초과	Excess Baggage
+짐이 너무 무겁다. 초과 요금을 낸다.	Your bags are too heavy. Pay the extra fee.
+귀국 항공편	Flight Home
+집으로 가는 비행기에 올랐다.\n출발 칸으로 간다.	You board a flight home.\nGo to Start.
+길을 잘못 들었어	Wrong Turn
+지도를 거꾸로 봤다. 3칸 뒤로 간다.	You held the map upside down. Move back 3 tiles.
+급행열차	Express Train
+급행열차를 잡아탔다. 3칸 앞으로 간다.	You caught the express. Move forward 3 tiles.
+세계일주 티켓	Round-the-World Ticket
+세계일주 티켓에 당첨됐다.\n세계여행 칸으로 이동한다.	You won a round-the-world ticket.\nGo to World Tour.
+봉사 여행 후원	Volunteer Trip Fund
+봉사 여행에 후원금이 모였다.\n기부금 수령 칸으로 이동한다.	Donations came in for your volunteer trip.\nGo to Collect donations.
+국제 구호 모금	Global Relief Drive
+구호 모금에 함께하기로 했다.\n기부금 납부 칸으로 이동한다.	You decide to join a relief drive.\nGo to Donate.
+여행 중 생일	Birthday Abroad
+여행지에서 생일을 맞았다! 모두에게서 축하금을 받는다.	It's your birthday on the road! Collect a gift from every player.
+기념품 한턱	Souvenir Treat
+모두에게 기념품을 돌린다. 모두에게 돈을 준다.	You bring souvenirs for everyone. Pay every player.
+태풍 피해 복구	Typhoon Repairs
+태풍이 지나갔다.\n건물 하나당 수리비를 낸다.	A typhoon passed through.\nPay a fee for each building.
+탑승권 뒤바뀜	Boarding Pass Mix-up
+탑승권이 뒤바뀌었다!\n무작위 상대와 자리를 바꾼다.	Boarding passes got swapped!\nSwap places with a random player.
+축제 성수기	Festival Season
+축제 기간! 내 땅 하나를 골라\n다음 통행료를 2배로 받는다.	Festival time! Choose one of your lands.\nIts next toll is doubled.
+VIP 여행 패스	VIP Travel Pass
+VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는다.	You got a VIP pass!\nSkip one toll on another player's land.
+얼리버드 할인	Early Bird Deal
+얼리버드 할인을 잡았다!\n남의 땅 통행료를 한 번 절반만 낸다.	You grabbed an early bird deal!\nPay half of one toll on another player's land.
+구조 수상비행기	Rescue Seaplane
+수상비행기를 예약해 두었다.\n무인도에 갇히면 바로 탈출한다.	A rescue seaplane is booked.\nIf you're stuck on the island, escape at once.
+외교 여권	Diplomatic Passport
+외교 여권을 받았다.\n내 땅이 인수될 때 한 번 막는다.	You got a diplomatic passport.\nBlock one takeover of your land.
+현지 건설 제휴	Local Partner
+현지 건설사가 할인을 약속했다.\n건설할 때 건설비를 절반만 낸다.	A local builder promised a discount.\nPay half the cost when you build.
+해외 수당	Overseas Allowance
+해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.	Your overseas allowance came in.\nYour next salary is doubled.
+
+# ── 게임 화면: 프랜차이즈 거리의 칸 이름과 카드 (v1.4.2 2번, StageText, CardDisplay) ──
+영업정지	Closed
+배달 출장	Delivery
+영업정지 {0}턴	Closed ({0})
+영업 재개	Reopen
+영업 재개!	Back in business!
+영업정지 해제권 <b>{0}장</b>	Reopen card <b>x{0}</b>
+뉴비 옵션: 배달 출장 목적지는 자동으로 골라요	Beginner Mode: your Delivery destination is picked for you
+무인도 표류	Castaway
+시공의 폭풍에 휩쓸려 무인도에 표류했다.\n가게는 영업정지!	A space-time storm left you stranded on an island.\nYour shop is Closed!
+해외 지점 시찰 명령이 떨어졌다.\n배달 출장 칸으로 이동한다.	You have been sent to inspect an overseas branch.\nGo to Delivery.
+구조 헬기를 불러 두었다.\n영업정지를 당하면 바로 풀려난다.	A rescue chopper is on call.\nIf your shop is Closed, reopen at once.
 
 # ── 게임 화면: 카드 뽑기, 주사위, 무인도 ──
 보관 가능	Keepable
@@ -510,21 +562,26 @@ BBG치킨	BBG Chicken
 # ── 보드 칸 이름 (자리가 좁아서 짧게. 키는 "칸:" + 한국어 문장) ──
 칸:황금열쇠	Key
 칸:기부금 수령	Charity
-칸:노노치킨	Nono
-칸:교교치킨	Gyogyo
-칸:기가커피	Giga
-칸:굽지마치킨	Gupjima
+칸:노노치킨	No-No
+칸:교교치킨	Kyo-Kyo
+칸:스타벅차	Starbroke
+칸:굽지마치킨	No-Bake
 칸:BBG치킨	BBG
 칸:시댁치킨	In-Law
-칸:도미솔피자	Domisol
-칸:열심당	Yeolsim
-칸:피자학원	P. School
-칸:원썸카페	Onesome
+칸:도미솔피자	Domi-Sol
+칸:마마존스	Mama J's
+칸:열심당	Hard Work
+칸:피자학원	Academy
+칸:원썸카페	Lonesome
 칸:버거퀸	B. Queen
-칸:파파스터치	Papa's
+칸:미스테리아	Mysteria
+칸:파파스터치	Dad's
+칸:쉐이크쉭	S. Shock
 칸:런던바게뜨	Baguette
-칸:던져도너츠	Toss
-칸:컵컵케이크	Cupcup
+칸:베스킨라빈손	Robbed
+칸:던져도너츠	Throwin'
+칸:공짜티	Gotcha
+칸:설빵	Snow
 
 # ── 차례 표시 (영어는 이름과 붙여 쓴다) ──
 {0}님의 차례	{0}'s turn
@@ -652,8 +709,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 
 # ── 음성 채팅 (v1.4.1) ──
 음성	Voice
-음성 켜짐	Voice on
-마이크 꺼짐	Mic off
 음성 채팅	Voice chat
 참여하면 같은 방에서 음성에 참여한 사람과 이야기해요	Join to talk with others in this room who joined voice
 마이크를 허용해 주세요	Please allow the microphone
@@ -714,8 +769,10 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 도착하면 3턴 동안 영업정지예요. 그 사이 더블이 나오면 풀려나고, 그 더블만큼 이동해요.	You're stuck for 3 turns. Roll doubles to get free and move by that roll.
 더블이 아니면 이동하지 못하고 남은 턴이 하나씩 줄어요.	Without doubles you stay put and the remaining turns count down.
 탈출권이 있으면 바로 빠져나올 수 있어요.	An escape ticket lets you leave right away.
+프랜차이즈 거리에서는 영업정지라고 나와요.	On Franchise Street it is called Closed.
 도착하면 다음 차례에 가고 싶은 칸을 골라 이동해요. 세계여행 칸은 고를 수 없어요.	Land here and pick any tile to travel to on your next turn. The World Tour tile itself can't be chosen.
 세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요.	After arriving by World Tour, your turn ends even if you rolled doubles.
+프랜차이즈 거리에서는 배달 출장이라고 나와요.	On Franchise Street it is called Delivery.
 세금과 기부금	Taxes and donations
 세무조사 칸에 도착하면 세금 100,000원을 내요. 현금이 모자라면 가진 만큼만 내요.	Land on the tax audit tile to pay 100,000 in tax. If you're short, you pay what you have.
 낸 세금은 적립금으로 쌓이고, 기부금 수령 칸에 도착한 사람이 쌓인 돈을 전부 받아요.	Paid taxes pile up as a fund, and whoever lands on the Collect donations tile takes it all.
@@ -775,7 +832,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 풀네임 복사	Copy full name
 친구의 풀네임 (예: 철수#C2A9)	Friend's full name (e.g. Alex#C2A9)
 친구 추가	Add friend
-차단 목록	Blocked
 차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요	You haven't blocked anyone. Blocking hides that player's chat and voice
 내 풀네임: 아직 저장되지 않았어요	My full name: not saved yet
 내 풀네임: {0}	My full name: {0}

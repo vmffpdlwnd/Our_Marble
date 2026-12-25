@@ -436,7 +436,7 @@ public class UIManager : MonoBehaviour
         if (card == null) { ShowRollDicePopup(); return; }
 
         int turns = Mathf.Max(1, player.IslandTurnsRemaining);
-        islandEscape.ShowHeldCardChoice(turns, Loc.T(card.cardName),
+        islandEscape.ShowHeldCardChoice(turns, CardDisplay.Name(card),
             () => ContinueToRoll(false),
             () => ContinueToRoll(true));
     }
@@ -641,7 +641,7 @@ public class UIManager : MonoBehaviour
         }
 
         AskUseHeldCard("{0}을(를) 쓸까요?\n건설비 <s>{1}</s> {2}",
-            new object[] { Loc.T(card.cardName), UIPalette.Money(cost), UIPalette.Money(discounted) },
+            new object[] { CardDisplay.Name(card), UIPalette.Money(cost), UIPalette.Money(discounted) },
             () => Game.Build(playerId, propertyId, true, true),
             () => Game.Build(playerId, propertyId, true, false));
     }
@@ -663,14 +663,14 @@ public class UIManager : MonoBehaviour
 
         const string message = "{0}을(를) 쓸까요?\n통행료 <s>{1}</s> {2}";
         Action askHalf = () => AskUseHeldCard(message,
-            new object[] { Loc.T(half.cardName), UIPalette.Money(toll), UIPalette.Money(CardRules.ApplyTollCard(toll, CardEffectType.TollHalf)) },
+            new object[] { CardDisplay.Name(half), UIPalette.Money(toll), UIPalette.Money(CardRules.ApplyTollCard(toll, CardEffectType.TollHalf)) },
             () => Game.ChooseTollCard(CardEffectType.TollHalf),
             () => Game.ChooseTollCard(null));
 
         if (free == null) { askHalf(); return; }
 
         AskUseHeldCard(message,
-            new object[] { Loc.T(free.cardName), UIPalette.Money(toll), UIPalette.Money(0) },
+            new object[] { CardDisplay.Name(free), UIPalette.Money(toll), UIPalette.Money(0) },
             () => Game.ChooseTollCard(CardEffectType.TollFree),
             half != null ? askHalf : () => Game.ChooseTollCard(null));
     }
@@ -688,7 +688,7 @@ public class UIManager : MonoBehaviour
         }
 
         AskUseHeldCard("{0}님이 {1}을(를) 인수하려고 해요.\n{2}을(를) 쓸까요?",
-            new object[] { NameOf(acquirerId), TileName(propertyId), Loc.T(card.cardName) },
+            new object[] { NameOf(acquirerId), TileName(propertyId), CardDisplay.Name(card) },
             () => Game.ChooseTakeoverShield(true),
             () => Game.ChooseTakeoverShield(false));
     }
@@ -1130,7 +1130,7 @@ public class UIManager : MonoBehaviour
         CardData card = cardDeck != null ? cardDeck.FindById(cardId) : null;
         if (cardDraw == null || card == null || cardDraw.IsOpen) return;
 
-        cardDraw.Show(Loc.T(card.cardName), Loc.T(card.description), card.icon, true, null, viewOnly: true);
+        cardDraw.Show(CardDisplay.Name(card), CardDisplay.Description(card), CardDisplay.Icon(card), true, null, viewOnly: true);
     }
 
     // 돈이 바뀐 것을 카드에 반영하고, 바뀐 만큼 돈 변화 표시를 띄웁니다. (EconomyManager.OnMoneyChanged)
@@ -1363,9 +1363,9 @@ public class UIManager : MonoBehaviour
         }
 
         CardData card = cardDeck != null ? cardDeck.FindById(cardId) : null;
-        string cardName = card != null ? Loc.T(card.cardName) : Loc.T("황금열쇠 {0}", cardId);
-        string description = card != null ? Loc.T(card.description) : "";
-        Sprite icon = card != null ? card.icon : null;
+        string cardName = card != null ? CardDisplay.Name(card) : Loc.T("황금열쇠 {0}", cardId);
+        string description = card != null ? CardDisplay.Description(card) : "";
+        Sprite icon = card != null ? CardDisplay.Icon(card) : null;
         bool keepable = card != null && CardRules.IsHeldType(card.effectType); // 보관형이면 "보관 가능" 태그와 "보관하기" 버튼
 
         bool autoClose = forceAutoClose || playerId != LocalPlayerId; // 내 카드가 아니면 자동으로 닫힌다

@@ -54,7 +54,7 @@ public class CardDrawView : UIView
         autoCloseTween?.Kill();
         bool autoClose = autoCloseSeconds > 0f;
 
-        if (cardNameText != null) cardNameText.text = cardName;
+        SetFitText(cardNameText, cardName);
         if (descriptionText != null) descriptionText.text = description;
         if (cardImage != null)
         {
