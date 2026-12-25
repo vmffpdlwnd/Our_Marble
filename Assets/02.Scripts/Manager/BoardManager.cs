@@ -17,6 +17,10 @@ public class BoardManager : Singleton<BoardManager>
     [Tooltip("기본 보드 말고 고를 수 있는 보드. 방의 mapId와 BoardData의 mapId가 같은 것을 쓴다. (2맵 FranchiseBoardInfo)")]
     [SerializeField] private BoardData[] otherBoards;
 
+    [Header("맵별 배경")]
+    [Tooltip("게임 씬의 Background. 맵에 맞는 그림으로 바꾼다. 비워 두면 씬의 그림을 그대로 쓴다")]
+    [SerializeField] private SpriteRenderer background;
+
     private BoardData boardData; // 이번 게임에 고른 보드. 처음 쓸 때 SelectBoard로 정한다
 
     public BoardController BoardController => boardController;
@@ -135,6 +139,24 @@ public class BoardManager : Singleton<BoardManager>
     private void Start()
     {
         boardController.InitializeBoardTiles();
+        ApplyBackground();
+    }
+
+    /// <summary>
+    /// 맵에 맞는 배경 그림을 넣는다. (v1.4.2 2번) 색과 크기(Tiled)는 씬의 값을 그대로 쓴다.
+    /// 쓰지 않는 맵의 그림은 메모리에 올리지 않으려고 Resources에서 고른 것만 읽는다.
+    /// </summary>
+    private void ApplyBackground()
+    {
+        if (background == null || BoardData == null) return;
+
+        string image = BoardData.MapId == 1 ? "background_world_tile_iso"
+                     : BoardData.MapId == 2 ? "background_restaurant_tile_iso"
+                     : null;
+        if (image == null) return;
+
+        Sprite sprite = Resources.Load<Sprite>("Stage/" + image);
+        if (sprite != null) background.sprite = sprite;
     }
 
     /// <summary>

@@ -406,7 +406,7 @@ public class PlayerInfoView : UIView
         float height = heldCards.rect.height > 0f ? heldCards.rect.height : 32f;
         for (int i = 0; i < cards.Count; i++)
         {
-            Sprite sprite = cards[i] != null ? cards[i].icon : null;
+            Sprite sprite = cards[i] != null ? CardDisplay.Icon(cards[i]) : null;
             if (i >= heldCardIcons.Count) CreateHeldCardIcon();
 
             Image icon = heldCardIcons[i];
