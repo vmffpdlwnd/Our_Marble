@@ -110,3 +110,30 @@ MonoBehaviour:
   - index: 31
     type: 1
     propertyId: 131
+  background: {fileID: 21300000, guid: 83460a5e84b0436e8027cf607bc4fd0e, type: 3}
+  islandImage: {fileID: 0}
+  atmImage: {fileID: 0}
+  planeImage: {fileID: 0}
+  cloud0Image: {fileID: 0}
+  cloud1Image: {fileID: 0}
+  cardImages:
+  - {fileID: 21300000, guid: 79a7498e3e3649f7a9b2bd7ec15660e9, type: 3}
+  - {fileID: 21300000, guid: b154d917d7d147ada0a6471131328e43, type: 3}
+  - {fileID: 21300000, guid: 0f821d5a50fe4e1980471e575c42d4fb, type: 3}
+  - {fileID: 21300000, guid: 460ba632d1e5439593beebb8f08e7f87, type: 3}
+  - {fileID: 21300000, guid: b9ee61f5a4bb4eb580adae6b4e1ebf20, type: 3}
+  - {fileID: 21300000, guid: 42837fb7759c41519c7a35f3fad8c8df, type: 3}
+  - {fileID: 21300000, guid: 4fca71be0ba64f68ae442e75b3ece331, type: 3}
+  - {fileID: 21300000, guid: 9a3807ac6ba544c3bdbe9b53a13d2986, type: 3}
+  - {fileID: 21300000, guid: c35b1683b835419fb4f51eccfdf69981, type: 3}
+  - {fileID: 21300000, guid: e8522e0809b443a7a2415545eae615ca, type: 3}
+  - {fileID: 21300000, guid: fabac5d8a2b9407b829317a97e0ca9f1, type: 3}
+  - {fileID: 21300000, guid: 1cdc8a58804a4c6ca916fb90eb8110e9, type: 3}
+  - {fileID: 21300000, guid: a87f89284cba4ca68f9b1a7d797173a8, type: 3}
+  - {fileID: 21300000, guid: 5a66c0673a10408393617a2749027eab, type: 3}
+  - {fileID: 21300000, guid: eb760f1545f44168b16b15cadb242377, type: 3}
+  - {fileID: 21300000, guid: f5e76d354ddd4df6b707a37d480a380b, type: 3}
+  - {fileID: 21300000, guid: 4ac79c0cf1384b93ae8483b85f1eba74, type: 3}
+  - {fileID: 21300000, guid: 6bc97e91e2ca43edbdf29b966d6cc850, type: 3}
+  - {fileID: 21300000, guid: 429c62d5bebd414994a62250fd63da95, type: 3}
+  - {fileID: 21300000, guid: f7173837ef314562b5ed2dad2f122da3, type: 3}

@@ -142,21 +142,11 @@ public class BoardManager : Singleton<BoardManager>
         ApplyBackground();
     }
 
-    /// <summary>
-    /// 맵에 맞는 배경 그림을 넣는다. (v1.4.2 2번) 색과 크기(Tiled)는 씬의 값을 그대로 쓴다.
-    /// 쓰지 않는 맵의 그림은 메모리에 올리지 않으려고 Resources에서 고른 것만 읽는다.
-    /// </summary>
+    /// <summary>맵에 맞는 배경 그림(BoardData)을 넣는다. (v1.4.2 2번) 색과 크기(Tiled)는 씬의 값을 그대로 쓴다.</summary>
     private void ApplyBackground()
     {
-        if (background == null || BoardData == null) return;
-
-        string image = BoardData.MapId == 1 ? "background_world_tile_iso"
-                     : BoardData.MapId == 2 ? "background_restaurant_tile_iso"
-                     : null;
-        if (image == null) return;
-
-        Sprite sprite = Resources.Load<Sprite>("Stage/" + image);
-        if (sprite != null) background.sprite = sprite;
+        if (background == null || BoardData == null || BoardData.Background == null) return;
+        background.sprite = BoardData.Background;
     }
 
     /// <summary>

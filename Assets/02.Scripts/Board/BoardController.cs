@@ -134,7 +134,7 @@ public class BoardController : MonoBehaviour
             boardTiles[i].SetIslandActive(tileData != null && tileData.Type == TileType.ISLAND);
             boardTiles[i].SetWorldTravelActive(tileData != null && tileData.Type == TileType.WORLD_TRAVEL);
             boardTiles[i].SetCharityActive(tileData != null && tileData.Type == TileType.CHARITY);
-            boardTiles[i].ApplyStageArt(BoardManager.Instance.BoardData.MapId);
+            boardTiles[i].ApplyStageArt(BoardManager.Instance.BoardData);
 
             PropertyData propertyData = tileData != null && tileData.Type == TileType.PROPERTY
                 ? PropertyManager.Instance.GetData(tileData.PropertyId)

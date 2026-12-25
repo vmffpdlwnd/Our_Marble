@@ -110,3 +110,10 @@ MonoBehaviour:
   - index: 31
     type: 1
     propertyId: 231
+  background: {fileID: 21300000, guid: 481d03732fac457e853321641ca08e8a, type: 3}
+  islandImage: {fileID: 21300000, guid: 67609709cfb94fcbbf28f8b8aee99101, type: 3}
+  atmImage: {fileID: 21300000, guid: bcc8b8edf8c44cbb81c6c0a260a42c2f, type: 3}
+  planeImage: {fileID: 21300000, guid: 79d019be18fb4561a0ee1116abc3d8cb, type: 3}
+  cloud0Image: {fileID: 21300000, guid: 1ae6dd38d96c44bf9ec6a4ecb2a97b40, type: 3}
+  cloud1Image: {fileID: 21300000, guid: a8bcc4d2f1a54954a207bd31aec03dde, type: 3}
+  cardImages: []
