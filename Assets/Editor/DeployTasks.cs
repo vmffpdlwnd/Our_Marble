@@ -171,7 +171,7 @@ public static class DeployTasks
     /// <summary>
     /// 웹 빌드 설정을 맞춘다.
     /// Name Files As Hashes: 빌드마다 파일 이름이 달라져서 브라우저가 옛 파일(캐시)을 쓰지 않는다.
-    /// 압축 끄기(Disabled): itch.io가 압축된 파일을 제대로 내려주지 않아서 지금처럼 끈 상태로 둔다.
+    /// 압축(Brotli): 내려받는 양을 줄인다. itch.io는 확장자가 .br인 파일을 Brotli로 내려준다. (Decompression Fallback은 끈 채로 둔다. 켜면 확장자가 바뀐다)
     /// 바꾼 값은 ProjectSettings에 저장되므로 커밋에 같이 넣는다.
     /// </summary>
     private static void ApplyWebSettings()
@@ -183,10 +183,10 @@ public static class DeployTasks
             AddLog("Name Files As Hashes를 켰어요. (ProjectSettings.asset을 커밋해 주세요)");
             changed = true;
         }
-        if (PlayerSettings.WebGL.compressionFormat != WebGLCompressionFormat.Disabled)
+        if (PlayerSettings.WebGL.compressionFormat != WebGLCompressionFormat.Brotli)
         {
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            AddLog("웹 압축 방식을 Disabled로 바꿨어요. (ProjectSettings.asset을 커밋해 주세요)");
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
+            AddLog("웹 압축 방식을 Brotli로 바꿨어요. (ProjectSettings.asset을 커밋해 주세요)");
             changed = true;
         }
         if (changed) AssetDatabase.SaveAssets();
