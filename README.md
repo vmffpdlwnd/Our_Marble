@@ -1,4 +1,6 @@
-# 우리의 마블 포지 (Our_Marble)
+# 우리의 주사위 여행 (Our Dice Trip)
+
+저장소 이름은 `Our_Marble`입니다. 전 이름은 "우리의 마블 포지"입니다.
 
 > [Our-Marble/our-marble-client](https://github.com/Our-Marble/our-marble-client)를 포크한 프로젝트입니다.
 > 원본의 화면·연출·규칙을 바탕으로, **별도 서버 없이 방장이 게임 규칙을 돌리는 멀티플레이**(Photon Fusion Shared 모드)로 개조했습니다. 계정과 전적은 PlayFab을 씁니다.
@@ -120,7 +122,7 @@ Unity 6 (6000.3), C#, URP 2D, uGUI, TextMesh Pro, DOTween, Newtonsoft.Json
 
 - Photon AppId가 비어 있으면 빌드하지 않습니다. (`PhotonAppSettings.asset`이 저장소에 없어서, 새 PC에서 넣지 않고 빌드하면 온라인이 안 되는 빌드가 올라가기 때문입니다)
 - Development Build가 켜져 있으면 끄고 빌드할지 묻습니다. (개발용 창 F1, F2와 상태 비교 로그는 에디터와 개발 빌드에서만 나옵니다)
-- 웹 빌드는 **Name Files As Hashes를 켜고** 압축(Compression Format)은 **Disabled**로 둡니다. 꺼져 있거나 다르면 창이 맞추고, 바뀐 `ProjectSettings.asset`은 커밋합니다. (파일 이름이 빌드마다 달라져서 브라우저가 옛 파일을 쓰지 않습니다)
+- 웹 빌드는 **Name Files As Hashes를 켜고** 압축(Compression Format)은 **Brotli**로 둡니다(itch.io와 크레이지게임 모두). 꺼져 있거나 다르면 창이 맞추고, 바뀐 `ProjectSettings.asset`은 커밋합니다. (파일 이름이 빌드마다 달라져서 브라우저가 옛 파일을 쓰지 않습니다)
 - butler가 없거나 로그인하지 않았으면 빌드만 하고 올리기 전에 멈춥니다.
 - 둘 중 하나라도 빌드가 실패하면 아무것도 올리지 않습니다. (웹과 Windows 버전이 엇갈리지 않게)
 - Development Build는 빌드를 시작할 때 정한 값을 웹과 Windows에 똑같이 씁니다. (Unity 6은 플랫폼마다 값이 따로라서, 두 번째 플랫폼에서 개발 빌드가 섞이지 않게)
