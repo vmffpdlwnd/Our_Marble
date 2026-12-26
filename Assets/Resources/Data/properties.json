@@ -210,7 +210,7 @@
     {
       "id": 201,
       "boardIndex": 1,
-      "cityName": "노노치킨",
+      "cityName": "바삭북치킨",
       "canBuild": true,
       "landPrice": 50000,
       "buildCosts": [50000, 100000, 150000],
@@ -219,7 +219,7 @@
     {
       "id": 203,
       "boardIndex": 3,
-      "cityName": "교교치킨",
+      "cityName": "기와장독치킨",
       "canBuild": true,
       "landPrice": 80000,
       "buildCosts": [50000, 100000, 150000],
@@ -228,7 +228,7 @@
     {
       "id": 204,
       "boardIndex": 4,
-      "cityName": "스타벅차",
+      "cityName": "나침반다방",
       "canBuild": false,
       "landPrice": 200000,
       "buildCosts": [0, 0, 0],
@@ -237,7 +237,7 @@
     {
       "id": 205,
       "boardIndex": 5,
-      "cityName": "굽지마치킨",
+      "cityName": "화덕굴뚝치킨",
       "canBuild": true,
       "landPrice": 50000,
       "buildCosts": [50000, 100000, 150000],
@@ -246,7 +246,7 @@
     {
       "id": 206,
       "boardIndex": 6,
-      "cityName": "BBG치킨",
+      "cityName": "보라천막치킨",
       "canBuild": true,
       "landPrice": 100000,
       "buildCosts": [50000, 100000, 150000],
@@ -255,7 +255,7 @@
     {
       "id": 207,
       "boardIndex": 7,
-      "cityName": "시댁치킨",
+      "cityName": "울타리집치킨",
       "canBuild": true,
       "landPrice": 120000,
       "buildCosts": [100000, 200000, 300000],
@@ -264,7 +264,7 @@
     {
       "id": 209,
       "boardIndex": 9,
-      "cityName": "도미솔피자",
+      "cityName": "콧노래피자",
       "canBuild": true,
       "landPrice": 100000,
       "buildCosts": [50000, 100000, 150000],
@@ -273,7 +273,7 @@
     {
       "id": 210,
       "boardIndex": 10,
-      "cityName": "피자헉",
+      "cityName": "둥근해피자",
       "canBuild": true,
       "landPrice": 120000,
       "buildCosts": [100000, 200000, 300000],
@@ -282,7 +282,7 @@
     {
       "id": 212,
       "boardIndex": 12,
-      "cityName": "마마존스",
+      "cityName": "꽃창가피자",
       "canBuild": true,
       "landPrice": 150000,
       "buildCosts": [100000, 200000, 300000],
@@ -291,7 +291,7 @@
     {
       "id": 213,
       "boardIndex": 13,
-      "cityName": "열심당",
+      "cityName": "새벽굴뚝빵집",
       "canBuild": false,
       "landPrice": 200000,
       "buildCosts": [0, 0, 0],
@@ -300,7 +300,7 @@
     {
       "id": 214,
       "boardIndex": 14,
-      "cityName": "미세스피자",
+      "cityName": "리본하트피자",
       "canBuild": true,
       "landPrice": 150000,
       "buildCosts": [100000, 200000, 300000],
@@ -309,7 +309,7 @@
     {
       "id": 215,
       "boardIndex": 15,
-      "cityName": "피자학원",
+      "cityName": "시계탑피자",
       "canBuild": true,
       "landPrice": 180000,
       "buildCosts": [100000, 200000, 300000],
@@ -318,7 +318,7 @@
     {
       "id": 217,
       "boardIndex": 17,
-      "cityName": "맥도네이도",
+      "cityName": "부릉부릉버거",
       "canBuild": true,
       "landPrice": 180000,
       "buildCosts": [100000, 200000, 300000],
@@ -327,7 +327,7 @@
     {
       "id": 218,
       "boardIndex": 18,
-      "cityName": "원썸카페",
+      "cityName": "크림발코니",
       "canBuild": false,
       "landPrice": 200000,
       "buildCosts": [0, 0, 0],
@@ -336,7 +336,7 @@
     {
       "id": 219,
       "boardIndex": 19,
-      "cityName": "버거퀸",
+      "cityName": "등대버거",
       "canBuild": true,
       "landPrice": 200000,
       "buildCosts": [100000, 200000, 300000],
@@ -345,7 +345,7 @@
     {
       "id": 221,
       "boardIndex": 21,
-      "cityName": "미스테리아",
+      "cityName": "기찻길버거",
       "canBuild": true,
       "landPrice": 200000,
       "buildCosts": [100000, 200000, 300000],
@@ -354,7 +354,7 @@
     {
       "id": 222,
       "boardIndex": 22,
-      "cityName": "파파스터치",
+      "cityName": "바퀴달린버거",
       "canBuild": true,
       "landPrice": 220000,
       "buildCosts": [150000, 300000, 450000],
@@ -363,7 +363,7 @@
     {
       "id": 223,
       "boardIndex": 23,
-      "cityName": "쉐이크쉭",
+      "cityName": "유리창셰이크",
       "canBuild": true,
       "landPrice": 250000,
       "buildCosts": [150000, 300000, 450000],
@@ -372,7 +372,7 @@
     {
       "id": 225,
       "boardIndex": 25,
-      "cityName": "런던바게뜨",
+      "cityName": "우체통빵집",
       "canBuild": false,
       "landPrice": 200000,
       "buildCosts": [0, 0, 0],
@@ -381,7 +381,7 @@
     {
       "id": 226,
       "boardIndex": 26,
-      "cityName": "베스킨라빈손",
+      "cityName": "구름스쿱",
       "canBuild": true,
       "landPrice": 250000,
       "buildCosts": [150000, 300000, 450000],
@@ -390,7 +390,7 @@
     {
       "id": 227,
       "boardIndex": 27,
-      "cityName": "던져도너츠",
+      "cityName": "굴렁쇠도넛",
       "canBuild": true,
       "landPrice": 300000,
       "buildCosts": [150000, 300000, 450000],
@@ -399,7 +399,7 @@
     {
       "id": 229,
       "boardIndex": 29,
-      "cityName": "공짜티",
+      "cityName": "찻잎항구",
       "canBuild": true,
       "landPrice": 300000,
       "buildCosts": [150000, 300000, 450000],
@@ -408,7 +408,7 @@
     {
       "id": 231,
       "boardIndex": 31,
-      "cityName": "설빵",
+      "cityName": "눈사람빙수",
       "canBuild": true,
       "landPrice": 350000,
       "buildCosts": [150000, 300000, 450000],
