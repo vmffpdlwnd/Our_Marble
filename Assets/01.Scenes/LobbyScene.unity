@@ -450,7 +450,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC8FC\uB9D0 \uB9C8\uBE14 \uD55C\uD310"
+  m_text: "\uC8FC\uB9D0 \uC5EC\uD589 \uD55C\uD310"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -1503,7 +1503,7 @@ MonoBehaviour:
   m_CaretColor: {r: 0.2901961, g: 0.30588236, b: 0.4117647, a: 1}
   m_CustomCaretColor: 1
   m_SelectionColor: {r: 0.5882353, g: 0.76862746, b: 1, a: 0.5019608}
-  m_Text: "\uC6B0\uB9AC\uB4E4\uB9C8\uBE14\uBC29"
+  m_Text: "\uC8FC\uC0AC\uC704 \uC5EC\uD589\uBC29"
   m_CaretBlinkRate: 0.85
   m_CaretWidth: 3
   m_ReadOnly: 0
@@ -3942,7 +3942,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC8FC\uB9D0 \uB9C8\uBE14 \uD55C\uD310"
+  m_text: "\uC8FC\uB9D0 \uC5EC\uD589 \uD55C\uD310"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -6354,7 +6354,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uB9AC\uB4E4\uB9C8\uBE14\uBC29"
+  m_text: "\uC8FC\uC0AC\uC704 \uC5EC\uD589\uBC29"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -24796,7 +24796,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uB9AC\uB4E4\uB9C8\uBE14\uBC29\u200B"
+  m_text: "\uC8FC\uC0AC\uC704 \uC5EC\uD589\uBC29\u200B"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -25494,7 +25494,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD074\uB798\uC2DD \uC6D4\uB4DC \xB7 \uBC29\uC7A5 \uB9C8\uBE14\uC655"
+  m_text: "\uD074\uB798\uC2DD \uC6D4\uB4DC \xB7 \uBC29\uC7A5 \uC5EC\uD589\uC655"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 310f6cd3139b81c4199fc0e175244fc5, type: 2}
   m_sharedMaterial: {fileID: -4144461782606068256, guid: 310f6cd3139b81c4199fc0e175244fc5, type: 2}
@@ -26074,7 +26074,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uB9AC\uB4E4\uB9C8\uBE14\uBC29"
+  m_text: "\uC8FC\uC0AC\uC704 \uC5EC\uD589\uBC29"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 310f6cd3139b81c4199fc0e175244fc5, type: 2}
   m_sharedMaterial: {fileID: -4144461782606068256, guid: 310f6cd3139b81c4199fc0e175244fc5, type: 2}
@@ -27860,7 +27860,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB9C8\uBE14\uC655"
+  m_text: "\uC5EC\uD589\uC655"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -28209,7 +28209,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uB9AC\uC758\uB9C8\uBE14"
+  m_text: "\uC6B0\uB9AC\uC758 \uC8FC\uC0AC\uC704 \uC5EC\uD589"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
@@ -29905,7 +29905,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB9C8\uBE14\uC655"
+  m_text: "\uC5EC\uD589\uC655"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}

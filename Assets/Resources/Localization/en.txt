@@ -26,7 +26,7 @@ UI 크기	UI size
 닫기	Close
 
 # ── 타이틀(로그인 씬) ──
-우리의마블	Our Marble
+우리의 주사위 여행	Our Dice Trip
 닉네임	Nickname
 닉네임 입력	Enter your nickname
 시작	Start
@@ -222,9 +222,9 @@ UI 크기	UI size
 방이 없어졌거나 게임이 시작돼서 로비로 나왔어요	The room is gone or the game started, so you returned to the lobby
 
 # ── 로비 씬의 견본 글 (복제용 틀이라 화면에는 거의 안 보이지만, 번역이 없다는 경고가 뜨지 않게 둔다) ──
-주말 마블 한판	Weekend Marble Match
-우리들마블방	Our Marble Room
-우리들마블방​	Our Marble Room​
+주말 여행 한판	Weekend Trip Match
+주사위 여행방	Dice Trip Room
+주사위 여행방​	Dice Trip Room​
 초보 환영방	Beginners Welcome
 프로만 오세요	Pros only
 친구들끼리	Just friends
@@ -232,7 +232,7 @@ UI 크기	UI size
 여행가	Traveler
 건물부자	Building Tycoon
 주사위요정	Dice Fairy
-마블왕	Marble King
+여행왕	Trip King
 12명	12
 12 <size=75%><color=#C9A770>/ 30 턴</color></size>	12 <size=75%><color=#C9A770>/ 30 turns</color></size>
 28승 20패 <size=80%><color=#8C90A8>(58%)</color></size>	28W 20L <size=80%><color=#8C90A8>(58%)</color></size>
@@ -280,7 +280,7 @@ UI 크기	UI size
 클래식 월드 · 방장 주사위요정	Classic World · Host: Dice Fairy
 클래식 월드 · 방장 땅부자	Classic World · Host: Land Tycoon
 클래식 월드 · 방장 여행가	Classic World · Host: Traveler
-클래식 월드 · 방장 마블왕	Classic World · Host: Marble King
+클래식 월드 · 방장 여행왕	Classic World · Host: Trip King
 클래식 월드 · 방장 건물부자	Classic World · Host: Building Tycoon
 
 # ── 게임 화면: 땅(도시) 이름 ──
@@ -309,29 +309,29 @@ UI 크기	UI size
 서울	Seoul
 
 # ── 게임 화면: 2맵 가게 이름 (가상 프랜차이즈) ──
-노노치킨	No-No Chicken
-교교치킨	Kyo-Kyo Chicken
-스타벅차	Starbroke Coffee
-굽지마치킨	No-Bake Chicken
-BBG치킨	BBG Chicken
-시댁치킨	Mother-in-Law Chicken
-도미솔피자	Domi-Sol Pizza
-피자헉	Pizza Huh?
-마마존스	Mama John's
-열심당	Hard Work Bakery
-미세스피자	Mrs. Pizza
-피자학원	Pizza Academy
-맥도네이도	McDonado
-원썸카페	Lonesome Cafe
-버거퀸	Burger Queen
-미스테리아	Mysteria Burger
-파파스터치	Dad's Touch
-쉐이크쉭	Shake Shock
-런던바게뜨	London Baguette
-베스킨라빈손	Basking Robbed
-던져도너츠	Throwin' Donuts
-공짜티	Gotcha Tea
-설빵	Snow Bread
+바삭북치킨	Crunchy Drumstick
+기와장독치킨	Tile Roof Chicken
+나침반다방	Wayfarer Cafe
+화덕굴뚝치킨	Chimney Chicken
+보라천막치킨	Purple Tent Chicken
+울타리집치킨	Picket Fence Chicken
+콧노래피자	Melody Slice
+둥근해피자	Sunny Side Pizza
+꽃창가피자	Window Box Pizza
+새벽굴뚝빵집	Daybreak Bakery
+리본하트피자	Sweetheart Pizza
+시계탑피자	Clock Tower Pizza
+부릉부릉버거	Vroom Burger
+크림발코니	Cream Balcony
+등대버거	Lighthouse Burger
+기찻길버거	Railcar Burger
+바퀴달린버거	Rolling Bun
+유리창셰이크	Window Seat Shakes
+우체통빵집	Mailbox Bakery
+구름스쿱	Cloud Scoop
+굴렁쇠도넛	Hoop Donuts
+찻잎항구	Tea Harbor
+눈사람빙수	Snowman Shaved Ice
 
 # ── 게임 화면: 칸 이름과 카드 ──
 출발	Start
@@ -562,26 +562,29 @@ VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는�
 # ── 보드 칸 이름 (자리가 좁아서 짧게. 키는 "칸:" + 한국어 문장) ──
 칸:황금열쇠	Key
 칸:기부금 수령	Charity
-칸:노노치킨	No-No
-칸:교교치킨	Kyo-Kyo
-칸:스타벅차	Starbroke
-칸:굽지마치킨	No-Bake
-칸:BBG치킨	BBG
-칸:시댁치킨	In-Law
-칸:도미솔피자	Domi-Sol
-칸:마마존스	Mama J's
-칸:열심당	Hard Work
-칸:피자학원	Academy
-칸:원썸카페	Lonesome
-칸:버거퀸	B. Queen
-칸:미스테리아	Mysteria
-칸:파파스터치	Dad's
-칸:쉐이크쉭	S. Shock
-칸:런던바게뜨	Baguette
-칸:베스킨라빈손	Robbed
-칸:던져도너츠	Throwin'
-칸:공짜티	Gotcha
-칸:설빵	Snow
+칸:바삭북치킨	Drumstick
+칸:기와장독치킨	Tile Roof
+칸:나침반다방	Wayfarer
+칸:화덕굴뚝치킨	Chimney
+칸:보라천막치킨	Purple Tent
+칸:울타리집치킨	Picket
+칸:콧노래피자	Melody
+칸:꽃창가피자	Window Box
+칸:새벽굴뚝빵집	Daybreak
+칸:시계탑피자	Clock Tower
+칸:크림발코니	Balcony
+칸:등대버거	Lighthouse
+칸:기찻길버거	Railcar
+칸:바퀴달린버거	Rolling Bun
+칸:유리창셰이크	Shakes
+칸:우체통빵집	Mailbox
+칸:구름스쿱	Cloud Scoop
+칸:굴렁쇠도넛	Hoop
+칸:찻잎항구	Tea Harbor
+칸:눈사람빙수	Snowman
+칸:둥근해피자	Sunny Side
+칸:리본하트피자	Sweetheart
+칸:부릉부릉버거	Vroom
 
 # ── 차례 표시 (영어는 이름과 붙여 쓴다) ──
 {0}님의 차례	{0}'s turn
