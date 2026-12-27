@@ -78,6 +78,7 @@ public class VoicePanel : MonoBehaviour
         private Image icon;
         private RectTransform beside;
         private int shown = -1;
+        private bool? shownVisible;
 
         public void Init(Button button, Image iconImage, RectTransform besideButton)
         {
@@ -94,8 +95,12 @@ public class VoicePanel : MonoBehaviour
         {
             VoiceChat voice = VoiceChat.Instance;
             bool visible = voice != null && voice.Available;
-            group.alpha = visible ? 1f : 0f;
-            group.interactable = group.blocksRaycasts = visible;
+            if (visible != shownVisible)
+            {
+                shownVisible = visible;
+                group.alpha = visible ? 1f : 0f;
+                group.interactable = group.blocksRaycasts = visible;
+            }
             if (!visible) return;
 
             if (beside != null) Follow();
@@ -111,18 +116,27 @@ public class VoicePanel : MonoBehaviour
         // 옆 버튼의 높이를 한 변으로 하는 정사각형으로, 화면 가운데를 기준으로 옆 버튼의 맞은편(거울처럼 반대쪽)에 둔다.
         // 게임 화면에서는 채팅 버튼이 주사위 버튼 왼쪽 틈에 있고, 안쪽에 두면 주사위 버튼을, 바깥쪽에 두면 플레이어 카드를 가려서 주사위 버튼 오른쪽 틈을 쓴다.
         // 가운데(중심) 점으로 맞추므로 옆 버튼과 폭이 달라도 화면 가운데에서 같은 거리에 놓인다.
+        // 매 프레임 부르지만 이미 제자리면 아무것도 쓰지 않는다. 같은 값이라도 위치를 다시 쓰면 이 버튼이 있는 캔버스 전체를 매 프레임 다시 만든다.
+        private const float SameSpot = 0.01f; // 픽셀
+
         private void Follow()
         {
             var rect = (RectTransform)transform;
+            float side = beside.rect.height;
+            Vector3 besideCenter = beside.TransformPoint(beside.rect.center);
+            Vector3 target = new Vector3(Screen.width - besideCenter.x, besideCenter.y, besideCenter.z);
+
+            bool inPlace = rect.anchorMin == beside.anchorMin && rect.anchorMax == beside.anchorMax && rect.pivot == beside.pivot
+                && Mathf.Abs(rect.rect.width - side) < SameSpot && Mathf.Abs(rect.rect.height - side) < SameSpot
+                && (rect.TransformPoint(rect.rect.center) - target).sqrMagnitude < SameSpot * SameSpot;
+            if (inPlace) return;
+
             rect.anchorMin = beside.anchorMin;
             rect.anchorMax = beside.anchorMax;
             rect.pivot = beside.pivot;
-            float side = beside.rect.height;
             rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, side);
             rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, side);
 
-            Vector3 besideCenter = beside.TransformPoint(beside.rect.center);
-            Vector3 target = new Vector3(Screen.width - besideCenter.x, besideCenter.y, besideCenter.z);
             Vector3 centerOffset = rect.TransformPoint(rect.rect.center) - rect.position;
             rect.position = target - centerOffset;
         }

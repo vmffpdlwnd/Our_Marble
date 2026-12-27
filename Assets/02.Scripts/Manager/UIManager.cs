@@ -1838,17 +1838,37 @@ public class UIManager : MonoBehaviour
     private GameManager Game => GameManager.Instance != null ? GameManager.Instance : null;
     private GameState State => Game != null ? Game.gameState : null;
 
+    // 아래 셋은 매 프레임(Update의 버튼과 배지 맞추기)에도 불려서, 부를 때마다 람다를 새로 만드는 List.Find 대신 직접 찾는다
     private PlayerState GetPlayer(long playerId)
-        => State != null ? State.PlayerStates.Find(p => p.PlayerId == playerId) : null;
+    {
+        int index = IndexOf(playerId);
+        return index >= 0 ? State.PlayerStates[index] : null;
+    }
 
     private PlayerState CurrentPlayer => State != null ? GetPlayer(State.CurrentPlayerId) : null;
 
     private PropertyState GetProperty(int propertyId)
-        => State != null ? State.PropertyStates.Find(p => p.PropertyId == propertyId) : null;
+    {
+        GameState state = State;
+        if (state == null) return null;
+        for (int i = 0; i < state.PropertyStates.Count; i++)
+        {
+            if (state.PropertyStates[i].PropertyId == propertyId) return state.PropertyStates[i];
+        }
+        return null;
+    }
 
     // 플레이어 카드 번호(0~3). GameState.PlayerStates의 순서와 같다. 없으면 -1
     private int IndexOf(long playerId)
-        => State != null ? State.PlayerStates.FindIndex(p => p.PlayerId == playerId) : -1;
+    {
+        GameState state = State;
+        if (state == null) return -1;
+        for (int i = 0; i < state.PlayerStates.Count; i++)
+        {
+            if (state.PlayerStates[i].PlayerId == playerId) return i;
+        }
+        return -1;
+    }
 
     private int ColorIndexOf(long playerId) => Mathf.Max(0, IndexOf(playerId));
 
