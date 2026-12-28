@@ -850,6 +850,7 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 
 # ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
 플레이어 정보	Player Info
+정보	Info
 이 플레이어의 정보는 지금 볼 수 없어요	This player's info isn't available right now
 차단	Block
 친구 삭제	Remove friend

@@ -66,8 +66,8 @@ public class VoiceChat : MonoBehaviour
     /// <summary>참여를 준비하는 중인지 (중계 정보를 받고 마이크 허용을 기다린다)</summary>
     public bool Starting => Joined && !helloSent;
 
-    /// <summary>지금 음성을 쓸 수 있는지. (웹이나 Windows이고 온라인 방 안)</summary>
-    public bool Available => VoiceRtc.Supported && connection != null && connection.IsInSession;
+    /// <summary>지금 음성을 쓸 수 있는지. (웹이나 Windows이고 온라인 방 안. Title Data GameLive의 voice로 끄지 않았을 때)</summary>
+    public bool Available => VoiceRtc.Supported && connection != null && connection.IsInSession && !connection.Live.VoiceOff;
 
     /// <summary>참여, 마이크, 상대의 상태가 바뀔 때</summary>
     public event Action Changed;
@@ -171,8 +171,8 @@ public class VoiceChat : MonoBehaviour
         Listen();
         if (!Joined) return;
 
-        // 방에서 나갔거나 다른 방이 됐으면 끈다
-        if (!connection.IsInSession || connection.RoomCode != joinedRoom)
+        // 방에서 나갔거나 다른 방이 됐거나 음성이 꺼졌으면 끈다
+        if (!Available || connection.RoomCode != joinedRoom)
         {
             Leave();
             return;

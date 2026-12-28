@@ -29,6 +29,11 @@
 
 대기방과 인게임 음성은 서로 직접 연결하고, 직접 연결이 막히는 네트워크만 Cloudflare Realtime TURN이 중계합니다. 클라이언트(`Voice/VoiceIce`)가 음성에 참여할 때 `POST /turn`을 `X-Authorization: <PlayFab 세션 티켓>` 헤더로 부르면, Worker가 계정을 확인하고 4시간짜리 접속 정보(`{ "iceServers": [...] }`)를 돌려줍니다. 계정마다 1분에 5번까지입니다. 받지 못하면 클라이언트는 직접 연결만 씁니다.
 
+**음성을 닫을 때**는 두 곳을 바꿉니다.
+
+1. PlayFab Title Data의 `GameLive`에 `"voice": false`를 넣습니다. v1.4.2부터의 게임은 다음 로비 연결 때 음성 버튼을 숨기고 연결하지 않습니다.
+2. `wrangler.jsonc`의 `VOICE_OFF`를 `"1"`로 바꾸고 `npx wrangler deploy`를 합니다. 중계를 아무에게도 주지 않아 옛 빌드도 중계를 쓰지 못합니다. (옛 빌드끼리 직접 연결되는 음성은 막지 못합니다)
+
 처음 한 번 TURN 키를 만들어 Worker의 비밀 값으로 넣습니다.
 
 1. Cloudflare 대시보드 → Realtime → TURN Server → TURN 키를 만듭니다. 키 ID와 API 토큰이 나오고, 토큰은 이때만 보입니다.

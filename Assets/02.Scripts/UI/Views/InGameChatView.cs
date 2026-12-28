@@ -138,12 +138,21 @@ public class InGameChatView : MonoBehaviour
         if (!bound) return;
         RoomChatBridge.Attach(); // 게임 씬에서도 방 채팅을 보내고 받는다
         ChatService.Room.MessageReceived += OnMessage;
+        ChatService.Room.HistoryChanged += OnHistoryChanged;
         logDirty = true; // 대기방에서 하던 대화와 꺼져 있던 동안 온 글까지 창을 열 때 다시 그린다
     }
 
     private void OnDisable()
     {
         ChatService.Room.MessageReceived -= OnMessage;
+        ChatService.Room.HistoryChanged -= OnHistoryChanged;
+    }
+
+    // 차단하거나 풀어서 보일 글이 달라졌다. 게임 중에도 차단할 수 있다 (v1.4.2 4번)
+    private void OnHistoryChanged()
+    {
+        if (open) RebuildLog();
+        else logDirty = true;
     }
 
     private void Bind()
@@ -335,6 +344,11 @@ public class InGameChatView : MonoBehaviour
         var bodyText = bubble.Find("Body").GetComponent<TMP_Text>();
         string time = Loc.T("{0}시{1}분", message.Time.ToString("HH"), message.Time.ToString("mm"));
         nameText.text = $"<color={UIPalette.Hex(UIPalette.PlayerColor(message.ColorIndex))}>●</color> {Escape(Loc.TName(message.Sender))}  <size=80%>{time}</size>";
+        // 남의 이름을 누르면 플레이어 정보 (대기방 채팅과 같다)
+        long senderId = message.PlayerId;
+        string sender = message.Sender;
+        PlayerInfoPopup.SetClick(nameText, message.IsLocal || senderId == 0 ? null
+            : (System.Action)(() => PlayerInfoPopup.ShowRoomPlayer(senderId, sender, bubbleImage, nameText)));
         bodyText.text = message.Text;
         bodyText.richText = false;
 

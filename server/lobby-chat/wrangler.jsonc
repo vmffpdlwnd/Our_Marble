@@ -8,7 +8,9 @@
 
   // PlayFab Title ID (비밀 값이 아니다. 클라이언트 PlayFabConfig.TitleId와 같다)
   "vars": {
-    "PLAYFAB_TITLE_ID": "1D07CB"
+    "PLAYFAB_TITLE_ID": "1D07CB",
+    // 음성을 닫을 때 "1"로 바꾸고 다시 배포한다. 음성 중계(/turn)를 아무에게도 주지 않는다
+    "VOICE_OFF": "0"
   },
 
   // 로비 채팅방 (Durable Object). 무료 플랜은 SQLite 저장소만 쓸 수 있어서 new_sqlite_classes로 만든다
