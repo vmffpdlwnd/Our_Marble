@@ -444,9 +444,24 @@ public class HostGameService : IHostRequestReceiver
         return true;
     }
 
-    private PlayerState GetPlayer(long playerId) => state.PlayerStates.Find(p => p.PlayerId == playerId);
+    // Tick이 매 프레임 부르므로, 부를 때마다 람다를 새로 만드는 List.Find 대신 직접 찾는다
+    private PlayerState GetPlayer(long playerId)
+    {
+        for (int i = 0; i < state.PlayerStates.Count; i++)
+        {
+            if (state.PlayerStates[i].PlayerId == playerId) return state.PlayerStates[i];
+        }
+        return null;
+    }
 
-    private PropertyState GetProperty(int propertyId) => state.PropertyStates.Find(p => p.PropertyId == propertyId);
+    private PropertyState GetProperty(int propertyId)
+    {
+        for (int i = 0; i < state.PropertyStates.Count; i++)
+        {
+            if (state.PropertyStates[i].PropertyId == propertyId) return state.PropertyStates[i];
+        }
+        return null;
+    }
 
     // ───────────── 알림 보내기 ─────────────
 

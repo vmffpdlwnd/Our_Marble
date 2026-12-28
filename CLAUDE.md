@@ -56,7 +56,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 대기방 화면(준비, 설정, 채팅) | `UI/Views/RoomSetupView`, 채팅 창구는 `Chat/ChatService` (통로 `Room`은 대기방과 인게임, `Lobby`는 로비 전체 채팅). 방 채팅을 방 서버(LobbyNetwork의 CHAT_SEND, CHAT_BROADCAST)에 잇는 것은 `Chat/RoomChatBridge` (LobbyNetwork가 씬이 바뀌어도 남아서 게임 씬에서도 이어진다) |
 | 설정창(배경음, 효과음, 언어 선택) | `UI/Views/Common/SettingsView` + `Canvas_Settings` 프리팹. 로비(`LobbyManager`), 게임(`UIManager`), 로그인(`TitleManager`, `Canvas_Login/SettingsButton`)이 같은 프리팹을 쓴다. 언어 선택 줄은 `SettingsView`가 코드로 만든다 |
 | 화면 설정과 게임 종료 (v1.4.1 5번, Windows) | 설정창 오른쪽 열은 `SettingsView`의 `BuildScreenColumn`(전체 화면과 창 모드, 해상도, UI 크기, 게임 종료 버튼. 코드로 만듦). 적용은 `UI/Core/ScreenSettings`(UI 크기는 모든 `CanvasScaler`의 기준 해상도 1920x1080을 나눔. 코드로 캔버스를 만들면 `ScreenSettings.Apply`를 불러야 함), 고를 수 있는 해상도와 단계는 `UI/Core/ScreenRules` |
-| 배경음과 효과음 | `Manager/SoundManager` (첫 씬에서 스스로 생김. 씬 이름으로 `Resources/Audio/Bgm/Bgm_이름`, 효과음 종류 `Sfx`와 파일 표 `SfxTable`, UI 클릭과 내 돈 소리는 자동). 볼륨은 `SettingsView.BgmVolume`, `SfxVolume`, `SoundChanged`. 소리 파일은 `Assets/Resources/Audio/` |
+| 배경음과 효과음 | `Manager/SoundManager` (첫 씬에서 스스로 생김. 씬 이름으로 `StreamingAssets/Bgm/Bgm_이름.mp3`를 그 씬에 왔을 때 받아 튼다. Resources에 두면 웹의 첫 내려받기가 커진다. 곡이 있는 씬 목록은 `BgmNames`, 효과음 종류 `Sfx`와 파일 표 `SfxTable`, UI 클릭과 내 돈 소리는 자동). 볼륨은 `SettingsView.BgmVolume`, `SfxVolume`, `SoundChanged`. 효과음 파일은 `Assets/Resources/Audio/Sfx/`, 배경음 파일은 `Assets/StreamingAssets/Bgm/` |
 | 한/영 전환(번역) | `Localization/Loc`(언어 저장, `Loc.T`, `Loc.Bind`, `Loc.TName`, `Loc.TShort`, `Loc.Rank`, 값이 끝에 붙은 글의 앞부분 번역, 씬이 열릴 때 한국어 글자 자동 묶기), `Localization/LocalizedText`(언어가 바뀌면 글자를 다시 번역). 번역표는 `Assets/Resources/Localization/en.txt` (한국어 문장이 키). 빠진 글 점검은 `tools/check_translations.py` |
 | 게임 씬 진행(알림 받아 화면 연출) | `Manager/GameManager`, 화면 표시는 `Screen/GameScreen`, UI 진입점은 `Manager/UIManager` |
 | 파산 신청 버튼과 확인 창 | `UI/Views/TopBarView`(나가기 버튼을 복사해 코드로 만든다), `UIManager`의 `RequestBankruptcy`와 `RefreshBankruptButton` → `GameManager.DeclareBankruptcy` |
@@ -100,7 +100,7 @@ AI(Claude)가 이 저장소에서 작업하기 전에 가장 먼저 읽는 안�
 | 웹 한글 입력 | `UI/Components/WebIMEInput` + `Assets/Plugins/WebGL/WebIMEInput.jslib` |
 | 웹 클립보드 복사 | `Util/ClipboardCopy` + `Assets/Plugins/WebGL/WebClipboard.jslib` |
 | 글꼴 도구, 동적 대체 글꼴 자동 비우기 | `Assets/Editor/FallbackFontTools`, `ExtractUsedChars` |
-| 배포 창 (v1.3.3, `Tools > 배포`: 웹과 Windows 빌드, butler로 itch.io `html5`, `windows` 채널에 올리기) | 창은 `Assets/Editor/DeployWindow`, 빌드 전 확인(AppId, 개발 빌드, Name Files As Hashes), 빌드, butler 올리기는 `Assets/Editor/DeployTasks`. 결과는 `Builds/v{버전}/Web`, `Windows` |
+| 배포 창 (v1.3.3, `Tools > 배포`: 웹과 Windows 빌드, butler로 itch.io `html5`, `windows` 채널에 올리기) | 창은 `Assets/Editor/DeployWindow`, 빌드 전 확인(AppId, 개발 빌드, Name Files As Hashes, Brotli, 용량 우선 코드), 빌드, butler 올리기는 `Assets/Editor/DeployTasks`. 웹 빌드가 끝나면 첫 내려받기 용량을 기록에 적는다(`LogWebSize`). 결과는 `Builds/v{버전}/Web`, `Windows` |
 | 개발용 창(에디터와 개발 빌드에서만) | `F1`: `UI/Debug/UIDebugPanel`, `F2`: `Network/Photon/PhotonDebugPanel` |
 
 ### 폴더

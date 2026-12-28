@@ -919,15 +919,20 @@ public class LobbyManager : MonoBehaviour
     // 로비 목록에서 다른 창 없이 온라인일 때만 띄운다 (대기방에서 띄우면 가입하러 가다가 방을 나가게 된다)
     // 새로 시작한 사람이 처음 로비에 들어오면 규칙 안내를 한 번 연다 (v1.4.1 9번). 타이틀이 처음 닉네임을 정할 때 표시를 남긴다.
     // 로비 목록에서 다른 창 없이 쓸 수 있을 때만 연다 (대기방이나 다른 창 위에 겹치지 않게)
+    // 표시는 로비에 오기 전에 타이틀이 남기므로, 로비에 들어온 뒤 한 번만 읽고 그 값을 쓴다
+    private bool? rulesGuidePending;
+
     private void PollFirstRulesGuide()
     {
-        if (PlayerPrefs.GetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 0) != 1) return;
+        rulesGuidePending ??= PlayerPrefs.GetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 0) == 1;
+        if (rulesGuidePending != true) return;
         if (!IsUsable || inRoom || Busy) return;
         if (settingsView.IsOpen || createPopup.IsOpen) return;
         if (roomSetup != null && roomSetup.IsOpen) return;
         if (joinByCode != null && joinByCode.IsOpen) return;
         if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen) return;
 
+        rulesGuidePending = false;
         PlayerPrefs.DeleteKey(RulesGuidePopup.OpenOnFirstLobbyKey);
         PlayerPrefs.Save();
         RulesGuidePopup.Show(refreshButton != null ? refreshButton.image : null, nicknameText);

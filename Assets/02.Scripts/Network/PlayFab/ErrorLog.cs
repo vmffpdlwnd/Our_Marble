@@ -78,6 +78,10 @@ public static class ErrorLog
 
         Application.logMessageReceived -= OnLog;
         Application.logMessageReceived += OnLog;
+
+        // 배포판에서는 일반 로그(Debug.Log)에 호출 위치를 붙이지 않는다. 메시지를 주고받을 때마다 로그를 남기는데,
+        // 웹에서는 줄마다 호출 위치를 만드는 값이 커서 그 순간 끊긴다. 경고, 오류, 예외는 그대로 붙는다
+        if (!Debug.isDebugBuild) Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
     }
 
     private static void OnLog(string message, string stackTrace, LogType type)

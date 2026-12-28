@@ -31,6 +31,10 @@ public class BoardManager : Singleton<BoardManager>
     
     private Dictionary<int, TileData> tilesByIndex;
 
+    // 매 프레임 보는 칸만 따로 모아 둔다. 칸 종류는 게임 중에 바뀌지 않는다 (RebuildLookup에서 채운다)
+    private readonly List<TileData> propertyTiles = new List<TileData>();
+    private readonly List<TileData> charityTiles = new List<TileData>();
+
     private void OnEnable() => GameManager.OnPlayerArrived += HandlePlayerArrived;
     private void OnDisable() => GameManager.OnPlayerArrived -= HandlePlayerArrived;
 
@@ -51,13 +55,23 @@ public class BoardManager : Singleton<BoardManager>
         GameState state = GameManager.Instance != null ? GameManager.Instance.gameState : null;
         if (state == null || state.PropertyStates == null) return;
 
-        foreach (var pair in tilesByIndex)
+        // 매 프레임 도는 곳이라 List.Find에 람다를 넘기지 않는다. (땅마다 람다가 새로 만들어져 쓰레기가 쌓이고, 웹에서는 그것을 치울 때 화면이 끊긴다)
+        for (int i = 0; i < propertyTiles.Count; i++)
         {
-            if (pair.Value == null || pair.Value.Type != TileType.PROPERTY) continue;
-            PropertyState property = state.PropertyStates.Find(p => p.PropertyId == pair.Value.PropertyId);
+            TileData tile = propertyTiles[i];
+            PropertyState property = FindProperty(state.PropertyStates, tile.PropertyId);
             bool marked = property != null && property.OwnerId.HasValue && property.TollDoubleOwnerId == property.OwnerId;
-            boardController.SetTollDoubleMark(pair.Key, marked);
+            boardController.SetTollDoubleMark(tile.Index, marked);
         }
+    }
+
+    private static PropertyState FindProperty(List<PropertyState> properties, int propertyId)
+    {
+        for (int i = 0; i < properties.Count; i++)
+        {
+            if (properties[i].PropertyId == propertyId) return properties[i];
+        }
+        return null;
     }
 
     /// <summary>
@@ -71,11 +85,8 @@ public class BoardManager : Singleton<BoardManager>
         GameState state = GameManager.Instance != null ? GameManager.Instance.gameState : null;
         if (state == null) return;
 
-        foreach (var pair in tilesByIndex)
-        {
-            if (pair.Value == null || pair.Value.Type != TileType.CHARITY) continue;
-            boardController.SetCharityAmount(pair.Key, state.WelfareFund);
-        }
+        for (int i = 0; i < charityTiles.Count; i++)
+            boardController.SetCharityAmount(charityTiles[i].Index, state.WelfareFund);
     }
 
     private void HandlePlayerArrived(long playerId, int tileIndex)
@@ -175,6 +186,8 @@ public class BoardManager : Singleton<BoardManager>
     private void RebuildLookup()
     {
         tilesByIndex = new Dictionary<int, TileData>();
+        propertyTiles.Clear();
+        charityTiles.Clear();
         BoardData boardData = BoardData;
 
         if (boardData == null)
@@ -200,7 +213,11 @@ public class BoardManager : Singleton<BoardManager>
             if (!tilesByIndex.TryAdd(data.Index, data))
             {
                 Debug.LogWarning($"[BoardManager] mapId: {boardData.MapId} BoardData.Tiles 에서 TileData.index 중복: {data.Index})", this);
+                continue;
             }
+
+            if (data.Type == TileType.PROPERTY) propertyTiles.Add(data);
+            else if (data.Type == TileType.CHARITY) charityTiles.Add(data);
         }
     }
     

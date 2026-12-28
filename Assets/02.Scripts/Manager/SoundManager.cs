@@ -1,7 +1,9 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -27,7 +29,8 @@ public enum Sfx
 
 /// <summary>
 /// 배경음과 효과음. 첫 씬이 열릴 때 스스로 생겨서(씬에 따로 놓지 않는다) 씬이 바뀌어도 사라지지 않는다.
-/// - 배경음: 씬 이름에 맞는 Resources/Audio/Bgm/Bgm_이름 (LoginScene → Bgm_Login)으로 0.6초 동안 바꿔 튼다. 곡이 없는 씬은 지금 곡을 이어서 튼다.
+/// - 배경음: 씬 이름에 맞는 StreamingAssets/Bgm/Bgm_이름.mp3 (LoginScene → Bgm_Login)으로 0.6초 동안 바꿔 튼다. 곡이 없는 씬은 지금 곡을 이어서 튼다.
+///   Resources에 두면 세 곡이 모두 웹의 첫 내려받기에 들어가서, 파일로 따로 두고 그 씬에 왔을 때 받는다. 받는 동안에는 지금 곡(첫 화면은 조용히)이 이어진다.
 /// - 효과음: SoundManager.Play(Sfx.종류). 파일과 볼륨, 최대 길이는 SfxTable 한 곳에서 정한다.
 /// - UI 버튼과 스위치를 누르는 소리, 내 현금이 바뀌는 소리는 따로 부르지 않아도 여기서 알아서 낸다.
 /// - 볼륨은 설정 창 값(SettingsView.BgmVolume, SfxVolume)을 따르고, 바꾸면 바로 반영한다. (SettingsView.SoundChanged)
@@ -68,7 +71,9 @@ public class SoundManager : MonoBehaviour
     // 배경음 파일이 효과음보다 훨씬 크게 만들어져 있고(약 -11 LUFS, 효과음은 -18~-31) 계속 들리므로, 설정 값에 이만큼만 곱해 튼다.
     // 설정 창이 70%면 실제로는 약 18%로 나온다. 배경음이 여전히 크거나 작으면 이 숫자만 고친다
     private const float BgmBaseVolume = 0.25f;
-    private const string BgmFolder = "Audio/Bgm/Bgm_";
+    private const string BgmFolder = "Bgm/Bgm_";     // StreamingAssets 아래
+    private static readonly HashSet<string> BgmNames = new HashSet<string> { "Login", "Lobby", "Game" }; // 곡이 있는 씬 (이름 뒤의 Scene은 뺀다)
+    private const float BgmReadySeconds = 10f;       // 받은 곡을 브라우저가 푸는 것을 기다리는 최대 시간
     private const string SfxFolder = "Audio/Sfx/";
     private const float BgmFadeSeconds = 0.6f;
     private const float SfxFadeOutSeconds = 0.25f;  // maxSeconds에서 끊을 때 줄이는 시간
@@ -104,6 +109,10 @@ public class SoundManager : MonoBehaviour
     private AudioSource bgmCurrent;
     private float bgmScale = 1f;        // 결과 창에서 줄이는 비율
     private Coroutine bgmFade;
+    private string bgmPlaying;          // 지금 틀고 있는 곡
+    private string bgmWanted;           // 틀고 있거나 받고 있는 곡
+    private Coroutine bgmLoad;
+    private UnityWebRequest bgmRequest;
 
     private readonly List<AudioSource> sfxVoices = new List<AudioSource>();
     private readonly Dictionary<AudioSource, Coroutine> sfxStops = new Dictionary<AudioSource, Coroutine>();
@@ -130,6 +139,7 @@ public class SoundManager : MonoBehaviour
         SettingsView.SoundChanged -= ApplyVolumes;
         EconomyManager.OnMoneyChanged -= OnMoneyChanged;
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        CancelBgmLoad();
         if (Instance == this) Instance = null;
     }
 
@@ -161,24 +171,85 @@ public class SoundManager : MonoBehaviour
         PlaySceneBgm(scene.name);
     }
 
-    // "LoginScene" → Resources/Audio/Bgm/Bgm_Login
+    // "LoginScene" → StreamingAssets/Bgm/Bgm_Login.mp3
     private void PlaySceneBgm(string sceneName)
     {
         string name = sceneName.EndsWith("Scene") ? sceneName.Substring(0, sceneName.Length - "Scene".Length) : sceneName;
-        AudioClip clip = Resources.Load<AudioClip>(BgmFolder + name);
-        if (clip == null)
+        if (!BgmNames.Contains(name) || name == bgmWanted)
         {
-            ApplyVolumes(); // 곡이 없는 씬은 지금 곡을 이어서 튼다
-            return;
-        }
-        if (bgmCurrent != null && bgmCurrent.clip == clip && bgmCurrent.isPlaying)
-        {
-            ApplyVolumes(); // 같은 곡이면 처음부터 다시 틀지 않는다
+            ApplyVolumes(); // 곡이 없는 씬은 지금 곡을 이어서 틀고, 같은 곡이면 처음부터 다시 틀지 않는다
             return;
         }
 
+        CancelBgmLoad(); // 받던 곡은 지난 씬의 것이라 필요 없다
+        if (name == bgmPlaying)
+        {
+            ApplyVolumes(); // 다른 곡을 받는 사이에 지금 곡의 씬으로 돌아왔다
+            return;
+        }
+        bgmWanted = name;
+        bgmLoad = StartCoroutine(LoadBgm(name));
+    }
+
+    private IEnumerator LoadBgm(string name)
+    {
+        bgmRequest = UnityWebRequestMultimedia.GetAudioClip(BgmUrl(name), AudioType.MPEG);
+        // 풀지 않은 채로 가지고 있게 한다. 3분짜리 곡을 다 풀면 메모리를 수십 MB 쓴다
+        ((DownloadHandlerAudioClip)bgmRequest.downloadHandler).compressed = true;
+        yield return bgmRequest.SendWebRequest();
+
+        AudioClip clip = null;
+        string problem = bgmRequest.error;
+        if (bgmRequest.result == UnityWebRequest.Result.Success)
+        {
+            try { clip = DownloadHandlerAudioClip.GetContent(bgmRequest); }
+            catch (Exception e) { problem = e.Message; }
+        }
+        bgmRequest.Dispose();
+        bgmRequest = null;
+
+        if (clip == null)
+        {
+            // 배경음이 없어도 게임은 그대로 한다. 다음 씬에서 다시 시도한다
+            Debug.LogWarning($"[SoundManager] 배경음 {name}을(를) 불러오지 못했습니다: {problem}");
+            bgmWanted = bgmPlaying;
+            bgmLoad = null;
+            ApplyVolumes();
+            yield break;
+        }
+
+        clip.name = "Bgm_" + name;
+        for (float t = 0f; clip.loadState == AudioDataLoadState.Loading && t < BgmReadySeconds; t += Time.unscaledDeltaTime) yield return null;
+        bgmLoad = null;
+        bgmPlaying = name;
+        StartBgm(clip);
+    }
+
+    // 웹은 게임과 같은 곳의 주소, Windows와 에디터는 설치 폴더의 파일
+    private static string BgmUrl(string name)
+    {
+        string path = $"{Application.streamingAssetsPath}/{BgmFolder}{name}.mp3";
+        return path.Contains("://") ? path : new Uri(path).AbsoluteUri;
+    }
+
+    private void CancelBgmLoad()
+    {
+        if (bgmLoad != null) StopCoroutine(bgmLoad);
+        bgmLoad = null;
+        if (bgmRequest != null)
+        {
+            bgmRequest.Abort();
+            bgmRequest.Dispose();
+            bgmRequest = null;
+        }
+        bgmWanted = bgmPlaying;
+    }
+
+    private void StartBgm(AudioClip clip)
+    {
         AudioSource from = bgmCurrent;
         AudioSource to = bgmCurrent == bgmA ? bgmB : bgmA;
+        ReleaseBgm(to); // 바꾸는 중에 또 바뀌면 줄어들던 곡이 남아 있다
         to.clip = clip;
         to.volume = 0f;
         to.Play();
@@ -199,8 +270,17 @@ public class SoundManager : MonoBehaviour
             yield return null;
         }
         to.volume = BgmTarget;
-        if (from != null) { from.Stop(); from.clip = null; }
+        if (from != null) ReleaseBgm(from);
         bgmFade = null;
+    }
+
+    // 받아 온 곡은 Unity가 알아서 치우지 않으므로 다 쓰면 직접 지운다
+    private static void ReleaseBgm(AudioSource source)
+    {
+        AudioClip clip = source.clip;
+        source.Stop();
+        source.clip = null;
+        if (clip != null) Destroy(clip);
     }
 
     private float BgmTarget => SettingsView.BgmVolume * BgmBaseVolume * bgmScale;
