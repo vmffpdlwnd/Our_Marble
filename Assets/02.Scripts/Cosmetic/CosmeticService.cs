@@ -102,10 +102,10 @@ public class CosmeticService
                 {
                     chosen = saved;
                     SaveLocal();
-                    Changed?.Invoke();
                 }
             }
             remoteLoaded = true;
+            Changed?.Invoke(); // 새 계정이 고른 적이 없어도 이전 계정의 모습이 남지 않게 다시 그린다
         }
         if (dirty) _ = FlushAsync();
         return true;
