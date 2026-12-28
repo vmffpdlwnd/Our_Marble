@@ -157,10 +157,16 @@ public class GameScreen
         // Board 리프레시 함수 호출
         BoardManager.Instance.RefreshBoard();
 
-        PlayerManager.Instance.Initialize(state.PlayerStates.ConvertAll(playerState => playerState.PlayerId));
+        PlayerManager.Instance.Initialize(
+            state.PlayerStates.ConvertAll(playerState => playerState.PlayerId),
+            state.PlayerStates.ConvertAll(LookOf));
         // PlayerPawn 리프레시 함수 호출
         PlayerManager.Instance.RefreshPawns(state.PlayerStates);
     }
+
+    // 말의 꾸미기 (v1.4.2 5번). 게임 상태에 없으면(혼자 하기, 옛 버전의 방장) 내 말만 내가 고른 모습으로 보인다
+    private static Loadout LookOf(PlayerState player) =>
+        player.Loadout ?? (player.PlayerId == LocalPlayer.Id && !player.IsBot ? PhotonConnection.Instance.Cosmetics.Chosen : null);
 
     // ───────────── 턴 ─────────────
 

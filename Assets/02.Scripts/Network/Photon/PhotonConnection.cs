@@ -128,6 +128,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>풀네임이나 계정 번호로 사람을 찾고, 정확한 풀네임을 묻는 쪽 (v1.4.2 3번)</summary>
     public FriendRemote People { get; private set; }
 
+    /// <summary>내가 고른 꾸미기 (v1.4.2 5번). 계정(PlayFab 플레이어 데이터)에 저장하고, 이 기기에도 남겨 둔다</summary>
+    public CosmeticService Cosmetics { get; private set; }
+
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
 
@@ -169,9 +172,10 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
         People = new FriendRemote(Identity);
         Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore(), People, Add); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        Cosmetics = new CosmeticService(() => Identity.PlayFabId, new PrefsFriendStore(), new CosmeticService.PlayFabRemote(Identity), Add);
         ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
         Friends.Changed += ChatService.RefreshHidden;
-        Identity.SaveBeforeMove = async () => await Friends.SaveNowAsync() && await Achievements.SaveNowAsync(); // 이메일을 바꾸기 전에 아직 못 쓴 것을 쓴다
+        Identity.SaveBeforeMove = async () => await Friends.SaveNowAsync() && await Achievements.SaveNowAsync() && await Cosmetics.SaveNowAsync(); // 이메일을 바꾸기 전에 아직 못 쓴 것을 쓴다
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -182,6 +186,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Playing.NewLogin();
             Achievements.NewLogin(); // 이전 계정의 진행도가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             Friends.NewLogin();
+            Cosmetics.NewLogin();
             Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
@@ -345,6 +350,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 친구와 차단 목록(v1.4.2 3번)을 계정에서 읽는다. 다 읽기 전에는 이 기기에 남겨 둔 목록을 쓰므로 기다리지 않는다
         _ = Friends.LoadAsync();
+
+        // 고른 꾸미기(v1.4.2 5번)도 같은 방식이다
+        _ = Cosmetics.LoadAsync();
 
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)

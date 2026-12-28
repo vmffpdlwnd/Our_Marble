@@ -21,6 +21,12 @@ public class PlayerPawn : MonoBehaviour
     private Vector3 baseVisualScale;
     private Coroutine focusRoutine;
 
+    // 부위별 그림 (v1.4.2 5번). 그림을 받기 전이나 받지 못했을 때는 옛 그림(spriteRenderer)을 그대로 보여 준다
+    private PawnLayers layers;
+    private Loadout loadout;
+    private Color seatColor = Color.white;
+    private bool layersShown;
+
     public int CurrentTileIndex => currentTileIndex;
     public float SadAnimationDuration => spriteSet != null
         ? spriteSet.GetDefaultDuration(PlayerPawnAnimation.Sad)
@@ -40,6 +46,7 @@ public class PlayerPawn : MonoBehaviour
     private void Update()
     {
         if (spriteSet == null || spriteRenderer == null) return;
+        if (!layersShown) TryShowLayers();
 
         animationElapsed += Time.deltaTime;
         int frameCount = spriteSet.GetFrameCount(currentAnimation);
@@ -61,12 +68,43 @@ public class PlayerPawn : MonoBehaviour
         }
 
         int frameIndex = Mathf.Min(frameCount - 1, Mathf.FloorToInt(animationElapsed / duration * frameCount));
+        ShowFrame(frameIndex);
+    }
+
+    // 지금 동작과 방향의 한 칸을 보여 준다
+    private void ShowFrame(int frameIndex)
+    {
+        if (layersShown)
+        {
+            layers.Show(currentAnimation, facing, frameIndex);
+            return;
+        }
         Sprite frame = spriteSet.GetFrame(currentAnimation, facing, frameIndex);
         if (frame != null) spriteRenderer.sprite = frame;
     }
 
-    public void SetCharacter(int slotIndex)
+    // 고른 모습의 그림이 다 준비됐으면 옛 그림을 끄고 부위별 그림으로 바꾼다
+    private void TryShowLayers()
     {
+        if (loadout == null || !CosmeticArt.IsReady(loadout.WornItems())) return;
+        if (layers == null) layers = new PawnLayers(spriteRenderer);
+        layers.Build(loadout, seatColor);
+        spriteRenderer.enabled = false;
+        layersShown = true;
+    }
+
+    /// <summary>자리의 색과 모습으로 말을 정한다. look이 없으면(고르지 않은 사람, 봇) 자리의 기본 모습이다.</summary>
+    public void SetCharacter(int slotIndex, Loadout look = null)
+    {
+        Loadout basic = Loadout.DefaultFor(slotIndex);
+        loadout = look != null ? look.Normalized(basic) : basic;
+        seatColor = UIPalette.PlayerColor(slotIndex);
+        // 옛 그림에서 시작한다. 그림이 준비돼 있으면 아래 TryShowLayers가 바로 바꾼다
+        layersShown = false;
+        if (layers != null) layers.Hide();
+        if (spriteRenderer != null) spriteRenderer.enabled = true;
+        CosmeticArt.Request(loadout.WornItems());
+
         spriteSet = Resources.Load<PlayerSpriteSet>($"Player/player_{slotIndex + 1}");
         if (spriteSet == null)
         {
@@ -75,6 +113,7 @@ public class PlayerPawn : MonoBehaviour
         }
 
         spriteRenderer.color = Color.white;
+        TryShowLayers();
         Play(PlayerPawnAnimation.Idle);
     }
 
@@ -192,8 +231,7 @@ public class PlayerPawn : MonoBehaviour
         animationElapsed = 0f;
         animationDuration = duration > 0f ? duration : spriteSet.GetDefaultDuration(animation);
 
-        Sprite firstFrame = spriteSet.GetFrame(animation, facing, 0);
-        if (firstFrame != null) spriteRenderer.sprite = firstFrame;
+        ShowFrame(0);
     }
 
     private IEnumerator AnimateFocusScale(Vector3 targetScale)

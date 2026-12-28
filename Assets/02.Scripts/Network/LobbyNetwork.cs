@@ -291,18 +291,6 @@ public class LobbyNetwork : Singleton<LobbyNetwork>
         SendLobbyMessage(JsonConvert.SerializeObject(message));
     }
 
-    public void SendSetPortraitRequest(int portraitId)
-    {
-        SetPortraitRequest message = new SetPortraitRequest
-        {
-            type = "SET_PORTRAIT",
-            portraitId = portraitId
-        };
-
-        string json = JsonConvert.SerializeObject(message);
-        SendLobbyMessage(json);
-    }
-
     public void SendStartGameRequest()
     {
         StartGameRequest message = new StartGameRequest

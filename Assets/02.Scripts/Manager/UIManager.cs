@@ -1881,7 +1881,7 @@ public class UIManager : MonoBehaviour
         return index >= 0 ? Loc.T("플레이어 {0}", index + 1) : Loc.T("플레이어 {0}", playerId);
     }
 
-    // 지정한 초상화가 없으면: 서버가 준 번호(게임 상태, 없으면 대기방 정보), 그것도 없으면 내 것은 내가 고른 그림, 다른 사람은 자리 색의 기본 그림
+    // 프로필 그림. 봇은 로봇, 사람은 꾸민 캐릭터(게임 상태, 없으면 대기방 정보)
     private Sprite PortraitOf(long playerId)
     {
         if (profiles.TryGetValue(playerId, out Profile profile) && profile.Portrait != null) return profile.Portrait;
@@ -1895,10 +1895,9 @@ public class UIManager : MonoBehaviour
             if (bot != null) return bot;
         }
 
-        int? portraitId = player?.PortraitId ?? roomPlayer?.portraitId;
-        if (portraitId.HasValue) return PortraitLibrary.For(portraitId, ColorIndexOf(playerId));
-
-        return playerId == LocalPlayerId ? PortraitLibrary.Selected : PortraitLibrary.Default(ColorIndexOf(playerId));
+        // 사람은 꾸민 캐릭터 (v1.4.2 5번). 정보가 없으면 내 것은 내가 고른 모습, 다른 사람은 자리의 기본 모습
+        Loadout look = player?.Loadout ?? roomPlayer?.loadout ?? (playerId == LocalPlayerId ? PhotonConnection.Instance.Cosmetics.Chosen : null);
+        return CharacterPortrait.For(look, ColorIndexOf(playerId));
     }
 
     private readonly Dictionary<int, Sprite> tileImages = new Dictionary<int, Sprite>();

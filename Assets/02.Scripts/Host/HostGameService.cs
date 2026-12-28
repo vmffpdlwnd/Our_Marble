@@ -263,7 +263,7 @@ public class HostGameService : IHostRequestReceiver
                 IsBot = p.bot,
                 IsNewbie = p.newbie && !p.bot, // 뉴비 옵션 (v1.3)
                 BotNumber = p.bot ? random.Next(BotSettings.BotNumberRange) : (int?)null, // 봇 성향 (v1.3)
-                PortraitId = p.portraitId,
+                Loadout = p.loadout, // 고른 꾸미기 (v1.4.2 5번)
             })
         .ToList();
         // 선턴을 무작위로 정한다. 턴 순서는 이 목록의 순서다.
