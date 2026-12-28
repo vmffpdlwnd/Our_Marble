@@ -848,6 +848,18 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 닉네임을 바꿨어요. 서버 저장은 다음 접속 때 다시 해 볼게요	Nickname changed. We'll try saving it to the server again next time you connect
 {0}님, 어서 오세요	Welcome, {0}
 
+# ── 캐릭터 꾸미기 상품 (v1.4.2 5번, CosmeticCatalog) ──
+단발	Bob
+짧은 머리	Short Hair
+포니테일	Ponytail
+반팔 티셔츠	T-Shirt
+긴팔 티셔츠	Long-Sleeve Tee
+원피스	Dress
+반바지	Shorts
+긴바지	Pants
+운동화	Sneakers
+구두	Dress Shoes
+
 # ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
 플레이어 정보	Player Info
 정보	Info
