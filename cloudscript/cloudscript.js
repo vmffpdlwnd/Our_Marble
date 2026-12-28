@@ -20,8 +20,8 @@ var MIN_PLAYERS = 2;        // 기록하는 판의 최소 사람 수. 사람이 
 var LAST_REPORT_KEY = "LastReportedGame"; // 호스트가 마지막으로 보고한 판 (부른 사람의 내부 데이터)
 var MOVED_TO_KEY = "MovedTo";             // 이메일을 바꿔 옮겨 간 옛 계정의 표시 (PlayFabIdentity.MovedToKey)
 // 이메일을 바꿀 때 새 계정에 그대로 옮기는 플레이어 데이터 (v1.4.2 3번). 계정에 저장하는 것이 늘면 여기에도 넣는다
-// 업적(AchievementRules.UserDataKey), 친구와 차단(FriendRemote.FriendsKey, BlockedKey)
-var MOVED_DATA_KEYS = ["Achievements", "Friends", "Blocked"];
+// 업적(AchievementRules.UserDataKey), 친구와 차단(FriendRemote.FriendsKey, BlockedKey), 꾸미기(CosmeticService.LoadoutKey, v1.4.2 5번)
+var MOVED_DATA_KEYS = ["Achievements", "Friends", "Blocked", "Loadout"];
 var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 키의 이름
 
 // ───────────── 전적 보고와 맞대조 (v1.3.3 4번, 9번) ─────────────
@@ -411,7 +411,7 @@ handlers.moveAccount = function (args) {
         server.UpdateUserReadOnlyData({ PlayFabId: newId, Data: copied });
     }
 
-    // 업적, 친구, 차단도 넘긴다 (v1.4.2 3번). 저장한 적이 있는 것만 쓴다
+    // 업적, 친구, 차단, 꾸미기도 넘긴다 (v1.4.2 3번). 저장한 적이 있는 것만 쓴다
     var saved = server.GetUserData({ PlayFabId: currentPlayerId, Keys: MOVED_DATA_KEYS });
     var movedData = {}, movedCount = 0;
     for (var i = 0; i < MOVED_DATA_KEYS.length; i++) {

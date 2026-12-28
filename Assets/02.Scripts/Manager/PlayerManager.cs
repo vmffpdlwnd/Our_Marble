@@ -60,7 +60,8 @@ public class PlayerManager : Singleton<PlayerManager>
     }
 
     /// <summary>게임 시작 시 GameManager가 호출. playerId와 말을 매핑하고 시작 칸(0)에 배치합니다.</summary>
-    public void Initialize(IReadOnlyList<long> playerIds)
+    /// <param name="looks">playerIds와 같은 순서의 꾸미기 (v1.4.2 5번). 고르지 않은 사람과 봇은 null이고 자리의 기본 모습이 된다</param>
+    public void Initialize(IReadOnlyList<long> playerIds, IReadOnlyList<Loadout> looks = null)
     {
         StopAllMoves();
         pawnsByPlayerId.Clear();
@@ -96,7 +97,7 @@ public class PlayerManager : Singleton<PlayerManager>
             pawnsByPlayerId[playerId] = pawn;
             slotByPlayerId[playerId] = slot;
             pawn.Move(0, GetPawnPosition(playerId, 0));
-            pawn.SetCharacter(slot);
+            pawn.SetCharacter(slot, looks != null && slot < looks.Count ? looks[slot] : null);
             pawn.SetTurnFocus(false, false);
         }
 

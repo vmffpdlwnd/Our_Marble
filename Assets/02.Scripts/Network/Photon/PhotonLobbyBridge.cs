@@ -853,12 +853,14 @@ public class PhotonLobbyBridge : IHostRequestReceiver
         foreach (PlayerRef player in connection.Players) knownIds.Add(player.PlayerId);
     }
 
-    // 닉네임, 초상화, 뉴비 옵션을 방장에게 먼저 알린다. 요청 JSON에는 없는 값이라서, 입장 요청보다 앞서 보낸다. (보내는 순서가 지켜진다)
+    // 닉네임, 초상화, 뉴비 옵션, 꾸미기를 방장에게 먼저 알린다. 요청 JSON에는 없는 값이라서, 입장 요청보다 앞서 보낸다. (보내는 순서가 지켜진다)
     private void SendHello()
     {
         var hello = new JObject { ["type"] = "PLAYER_HELLO", ["nickname"] = LocalPlayer.Nickname };
         if (pendingPortrait.HasValue) hello["portraitId"] = pendingPortrait.Value;
         hello["newbie"] = pendingNewbie;
+        Loadout look = connection.Cosmetics.Chosen; // 고른 꾸미기 (v1.4.2 5번). 고르지 않았으면 보내지 않는다
+        if (look != null) hello["loadout"] = JObject.FromObject(look);
 
         connection.Messenger.SendRequest(PhotonMessenger.DomainLobby, hello.ToString(Formatting.None));
     }
@@ -928,7 +930,7 @@ public class PhotonLobbyBridge : IHostRequestReceiver
             try
             {
                 JObject hello = JObject.Parse(json);
-                host.RegisterPlayer(senderId, (string)hello["nickname"], (int?)hello["portraitId"], (bool?)hello["newbie"] ?? false);
+                host.RegisterPlayer(senderId, (string)hello["nickname"], (int?)hello["portraitId"], (bool?)hello["newbie"] ?? false, Loadout.Read(hello["loadout"]));
             }
             catch (Exception e) { Log("PLAYER_HELLO를 읽지 못했습니다: " + e.Message); }
             return;

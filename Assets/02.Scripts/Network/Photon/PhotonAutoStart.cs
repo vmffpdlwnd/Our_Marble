@@ -33,6 +33,7 @@ public static class PhotonAutoStart
             connection.Playing.NewLogin(); // 하던 게임 방은 다음 로비 연결 때 계정에서 다시 읽는다 (v1.3.3 접속 규칙 2)
             connection.Achievements.NewLogin(); // 업적 진행도도 다음 로비 연결 때 계정에서 다시 읽는다 (v1.4.1 8번)
             connection.Friends.NewLogin(); // 친구와 차단 목록도 다음 로비 연결 때 계정에서 다시 읽는다
+            connection.Cosmetics.NewLogin(); // 고른 꾸미기도 다음 로비 연결 때 계정에서 다시 읽는다 (v1.4.2 5번)
             _ = connection.LobbyBridge.LeaveForLogin();
             return;
         }

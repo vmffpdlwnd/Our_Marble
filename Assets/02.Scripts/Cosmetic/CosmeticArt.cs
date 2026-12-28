@@ -86,6 +86,21 @@ public class CosmeticArt : MonoBehaviour
     public static CosmeticSheet[] Get(string id) =>
         instance != null && instance.loaded.TryGetValue(id, out CosmeticSheet[] sheets) ? sheets : null;
 
+    /// <summary>층에 곱할 색.</summary>
+    public static Color ColorOf(CosmeticTint tint, Loadout look, Color seatColor)
+    {
+        switch (tint)
+        {
+            case CosmeticTint.Seat: return seatColor;
+            case CosmeticTint.Hair: return ToColor(CosmeticCatalog.HairColors[look.HairColor]);
+            case CosmeticTint.Skin: return ToColor(CosmeticCatalog.SkinColors[look.Skin]);
+            default: return Color.white;
+        }
+    }
+
+    /// <summary>0xRRGGBB를 색으로 바꾼다.</summary>
+    public static Color ToColor(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+
     private void Want(string id)
     {
         if (!string.IsNullOrEmpty(id) && !loaded.ContainsKey(id)) wanted.Add(id);

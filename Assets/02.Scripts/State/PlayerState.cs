@@ -42,6 +42,10 @@ public class PlayerState
     // 고른 초상화 번호. 서버가 주지 않았거나 고르지 않았으면 없음
     public int? PortraitId { get; set; }
 
+    // 고른 꾸미기 (v1.4.2 5번). 고르지 않았으면 없음 (자리의 기본 모습). 게임 중에는 바뀌지 않는다
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    public Loadout Loadout { get; set; }
+
     // 최종 등수. 0이면 아직 정해지지 않음
     // - 파산 시: 그 시점에 남아 있던 인원 수 (먼저 파산할수록 낮은 등수)
     // - 게임 종료 시: 살아남은 플레이어에게 1위부터 부여

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 내 정보 창 (v1.4.1 9번). 로비의 프로필 초상화를 누르면 열린다. 로비에서만 열리고(방 안이면 열지 않는다), 프로필 변경은 이 창에서만 한다.
-/// 탭은 프로필(닉네임, 계정, 초상화), 업적(목록), 친구(풀네임이나 계정 번호로 추가, 친구와 차단 목록, 삭제와 차단 해제), 상점(준비 중 안내. 분리 작업에서 채운다).
+/// 탭은 프로필(닉네임, 계정, 초상화), 꾸미기(CosmeticPanel), 업적(목록), 친구(풀네임이나 계정 번호로 추가, 친구와 차단 목록, 삭제와 차단 해제), 상점(준비 중 안내. 분리 작업에서 채운다).
 /// 씬과 프리팹을 고치지 않고 코드로 만든다. 만드는 방법과 모양은 신고 창(ReportPopup), 규칙 안내 창(RulesGuidePopup)과 같다.
 /// 닉네임 저장, 초상화 선택, 로그아웃, 이메일 화면 이동은 로비(LobbyManager)가 넘겨 준 함수로 한다. 이 창은 화면만 맡는다.
 /// </summary>
@@ -16,7 +16,7 @@ public class MyInfoPopup : MonoBehaviour
     private const int SortingOrder = 120; // 대기방(100)과 방 만들기(110)보다 위, 설정(125)과 토스트(300)보다 아래
     private const float WindowWidth = 1120f;
     private const float WindowHeight = 820f;
-    private const float TabWidth = 220f;
+    private const float TabWidth = 196f;
     private const float TabHeight = 56f;
     private const float TabGap = 12f;
     private const float PortraitCell = 112f;
@@ -25,7 +25,10 @@ public class MyInfoPopup : MonoBehaviour
     /// <summary>닉네임 칸의 최대 글자 수. 타이틀의 닉네임 칸(씬에서 20)과 같아야 한다.</summary>
     public const int NicknameLimit = 20;
 
-    private static readonly string[] TabTitles = { "프로필", "업적", "친구", "상점" };
+    private static readonly string[] TabTitles = { "프로필", "꾸미기", "업적", "친구", "상점" };
+    private const int CosmeticTab = 1;
+    private const int AchievementTab = 2;
+    private const int FriendTab = 3;
 
     private static MyInfoPopup instance;
 
@@ -54,6 +57,9 @@ public class MyInfoPopup : MonoBehaviour
     private Button logoutButton;
     private bool logoutConfirmed;
     private readonly List<PortraitItem> portraitItems = new List<PortraitItem>();
+
+    // 꾸미기 탭 (v1.4.2 5번)
+    private CosmeticPanel cosmeticPanel;
 
     // 업적 탭
     private RectTransform achievementContent;
@@ -180,9 +186,11 @@ public class MyInfoPopup : MonoBehaviour
 
         panels = new GameObject[TabTitles.Length];
         panels[0] = BuildProfilePanel(NewPanel(window, "ProfilePanel"));
-        panels[1] = BuildAchievementPanel(NewPanel(window, "AchievementPanel"));
-        panels[2] = BuildFriendPanel(NewPanel(window, "FriendPanel"));
-        panels[3] = BuildShopPanel(NewPanel(window, "ShopPanel"));
+        cosmeticPanel = CosmeticPanel.Build(NewPanel(window, "CosmeticPanel"));
+        panels[CosmeticTab] = cosmeticPanel.gameObject;
+        panels[AchievementTab] = BuildAchievementPanel(NewPanel(window, "AchievementPanel"));
+        panels[FriendTab] = BuildFriendPanel(NewPanel(window, "FriendPanel"));
+        panels[4] = BuildShopPanel(NewPanel(window, "ShopPanel"));
 
         Button close = ReportPopup.CreateButton(window, "CloseButton", "닫기", UIPalette.Mint, Color.white, 28f);
         var closeRect = (RectTransform)close.transform;
@@ -233,8 +241,9 @@ public class MyInfoPopup : MonoBehaviour
         }
 
         if (index == 0) RefreshProfile();
-        else if (index == 1) RefreshAchievements();
-        else if (index == 2) RefreshFriends();
+        else if (index == CosmeticTab) cosmeticPanel.Refresh();
+        else if (index == AchievementTab) RefreshAchievements();
+        else if (index == FriendTab) RefreshFriends();
     }
 
     // ───────────── 프로필 탭 ─────────────
@@ -555,7 +564,7 @@ public class MyInfoPopup : MonoBehaviour
     // 목록이 바뀌었다 (추가, 삭제, 차단 해제, 계정에서 읽어 옴). 친구 탭을 보고 있으면 다시 그린다
     private void OnFriendsChanged()
     {
-        if (selected == 2 && friendBox != null) FillLists(false);
+        if (selected == FriendTab && friendBox != null) FillLists(false);
     }
 
     // 입력칸의 풀네임이나 계정 번호로 친구를 찾아 추가한다

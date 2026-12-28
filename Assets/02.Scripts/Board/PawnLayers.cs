@@ -28,9 +28,6 @@ public class PawnLayers
     public void Build(Loadout loadout, Color seatColor)
     {
         layers.Clear();
-        Color hair = ToColor(CosmeticCatalog.HairColors[loadout.HairColor]);
-        Color skin = ToColor(CosmeticCatalog.SkinColors[loadout.Skin]);
-
         var ids = new List<string> { CosmeticArt.CommonId };
         ids.AddRange(loadout.WornItems());
         foreach (string id in ids)
@@ -41,9 +38,7 @@ public class PawnLayers
             {
                 SpriteRenderer renderer = Renderer(layers.Count);
                 renderer.sortingOrder = source.sortingOrder + sheet.Order; // 말의 SortingGroup 안에서만 비교된다
-                renderer.color = sheet.Tint == CosmeticTint.Seat ? seatColor
-                    : sheet.Tint == CosmeticTint.Hair ? hair
-                    : sheet.Tint == CosmeticTint.Skin ? skin : Color.white;
+                renderer.color = CosmeticArt.ColorOf(sheet.Tint, loadout, seatColor);
                 layers.Add(new Layer { Renderer = renderer, Frames = sheet.Frames });
             }
         }
@@ -83,6 +78,4 @@ public class PawnLayers
         pool.Add(renderer);
         return renderer;
     }
-
-    private static Color ToColor(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 }

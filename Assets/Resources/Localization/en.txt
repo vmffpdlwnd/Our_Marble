@@ -860,6 +860,17 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 운동화	Sneakers
 구두	Dress Shoes
 
+# ── 꾸미기 탭 (v1.4.2 5번, CosmeticPanel) ──
+꾸미기	Style
+피부색	Skin
+머리 색	Hair color
+머리	Hair
+상의	Top
+하의	Bottom
+신발	Shoes
+옷 색은 게임에서 내 자리 색으로 바뀌어요	In a game, your clothes take your seat color
+고르지 않으면 자리마다 다른 기본 모습이에요	If you don't choose, you get a default look for your seat
+
 # ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
 플레이어 정보	Player Info
 정보	Info
