@@ -89,6 +89,14 @@ public class AchievementService
         log($"업적 진행도를 읽었습니다 ({parsed.Count}개)");
     }
 
+    /// <summary>아직 계정에 쓰지 못한 것이 있으면 지금 쓰고 기다린다. 이메일을 바꾸기 전에 부른다 (v1.4.2 3번). 쓰지 못했으면 false</summary>
+    public async Task<bool> SaveNowAsync()
+    {
+        while (writing) await Task.Yield();
+        if (loaded && dirty) await FlushAsync();
+        return !dirty;
+    }
+
     /// <summary>
     /// 한 판이 끝났다고 알린다. 결과 창이 뜰 때 한 번 부른다. (UIManager.ShowGameResultPopup)
     /// won은 내가 이겼는지. gameSerial은 몇 번째 게임인지로, 같은 판을 두 번 세지 않는다. (0 이하면 구분하지 않는다)

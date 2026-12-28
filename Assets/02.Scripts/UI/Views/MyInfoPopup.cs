@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 내 정보 창 (v1.4.1 9번). 로비의 프로필 초상화를 누르면 열린다. 로비에서만 열리고(방 안이면 열지 않는다), 프로필 변경은 이 창에서만 한다.
-/// 탭은 프로필(닉네임, 계정, 초상화), 업적(목록), 친구(친구와 차단 목록, 삭제와 차단 해제. 풀네임으로 추가는 v1.4.2), 상점(준비 중 안내. 분리 작업에서 채운다).
+/// 탭은 프로필(닉네임, 계정, 초상화), 업적(목록), 친구(풀네임이나 계정 번호로 추가, 친구와 차단 목록, 삭제와 차단 해제), 상점(준비 중 안내. 분리 작업에서 채운다).
 /// 씬과 프리팹을 고치지 않고 코드로 만든다. 만드는 방법과 모양은 신고 창(ReportPopup), 규칙 안내 창(RulesGuidePopup)과 같다.
 /// 닉네임 저장, 초상화 선택, 로그아웃, 이메일 화면 이동은 로비(LobbyManager)가 넘겨 준 함수로 한다. 이 창은 화면만 맡는다.
 /// </summary>
@@ -63,6 +63,10 @@ public class MyInfoPopup : MonoBehaviour
     private TMP_Text myFullNameText;
     private ListBox friendBox;
     private ListBox blockedBox;
+    private TMP_InputField friendInput;
+    private Button addFriendButton;
+    private bool findingFriend; // 친구를 찾는 중. 두 번 눌러도 한 번만 찾는다
+    private FriendService watched; // 목록이 바뀌면 다시 그리려고 구독한 곳
     private string removeAsked; // 삭제를 한 번 누른 친구의 계정 번호. 한 번 더 누르면 지운다
 
     // 친구나 차단 목록 한 칸
@@ -123,12 +127,16 @@ public class MyInfoPopup : MonoBehaviour
     {
         PortraitLibrary.Changed += RefreshPortraits;
         SceneManager.sceneLoaded += OnSceneLoaded;
+        watched = PhotonConnection.Instance != null ? PhotonConnection.Instance.Friends : null;
+        if (watched != null) watched.Changed += OnFriendsChanged;
     }
 
     private void OnDisable()
     {
         PortraitLibrary.Changed -= RefreshPortraits;
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (watched != null) watched.Changed -= OnFriendsChanged;
+        watched = null;
     }
 
     // 로비를 떠나면(게임, 로그인 화면) 닫는다
@@ -474,7 +482,7 @@ public class MyInfoPopup : MonoBehaviour
         rect.offsetMax = new Vector2(-200f, -4f);
     }
 
-    // ───────────── 친구 탭 (풀네임으로 추가는 v1.4.2) ─────────────
+    // ───────────── 친구 탭 ─────────────
     // 위: 내 풀네임과 복사, 친구 추가 칸
     // 아래: 친구 | 차단 목록 두 칸
 
@@ -485,13 +493,14 @@ public class MyInfoPopup : MonoBehaviour
         PlaceLeft((RectTransform)copyName.transform, 800f, -4f, 220f, 52f);
         copyName.onClick.AddListener(CopyFullName);
 
-        TMP_InputField addInput = CreateInput(panel, "FriendInput", "친구의 풀네임 (예: 철수#C2A9)", PlayFabProfile.MaxDisplayNameLength);
-        PlaceLeft((RectTransform)addInput.transform, 8f, -72f, 776f, 64f);
-        Button addButton = ReportPopup.CreateButton(panel, "AddFriendButton", "친구 추가", UIPalette.Mint, Color.white, 24f);
-        PlaceLeft((RectTransform)addButton.transform, 800f, -72f, 220f, 64f);
-        addButton.onClick.AddListener(() => ShowToast("풀네임으로 추가하는 기능은 준비 중이에요. 채팅이나 대기방에서 이름을 눌러 추가해 주세요"));
+        friendInput = CreateInput(panel, "FriendInput", "친구의 풀네임 (예: 철수#C2A9)이나 계정 번호", PlayFabProfile.MaxDisplayNameLength);
+        PlaceLeft((RectTransform)friendInput.transform, 8f, -72f, 776f, 64f);
+        friendInput.onSubmit.AddListener(_ => AddFriendByInput());
+        addFriendButton = ReportPopup.CreateButton(panel, "AddFriendButton", "친구 추가", UIPalette.Mint, Color.white, 24f);
+        PlaceLeft((RectTransform)addFriendButton.transform, 800f, -72f, 220f, 64f);
+        addFriendButton.onClick.AddListener(AddFriendByInput);
 
-        friendBox = BuildListBox(panel, "FriendBox", 0f, "아직 친구가 없어요. 채팅이나 대기방에서 이름을 눌러 추가해 보세요");
+        friendBox = BuildListBox(panel, "FriendBox", 0f, "아직 친구가 없어요. 풀네임으로 찾거나, 채팅과 대기방에서 이름을 눌러 추가해 보세요");
         blockedBox = BuildListBox(panel, "BlockedBox", 1f, "차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요");
         return panel.gameObject;
     }
@@ -541,6 +550,53 @@ public class MyInfoPopup : MonoBehaviour
         string fullName = PhotonConnection.Instance.Profile.DisplayName;
         if (string.IsNullOrEmpty(fullName)) Loc.Bind(myFullNameText, "내 풀네임: 아직 저장되지 않았어요");
         else Loc.Bind(myFullNameText, "내 풀네임: {0}", fullName);
+    }
+
+    // 목록이 바뀌었다 (추가, 삭제, 차단 해제, 계정에서 읽어 옴). 친구 탭을 보고 있으면 다시 그린다
+    private void OnFriendsChanged()
+    {
+        if (selected == 2 && friendBox != null) FillLists(false);
+    }
+
+    // 입력칸의 풀네임이나 계정 번호로 친구를 찾아 추가한다
+    private async void AddFriendByInput()
+    {
+        if (findingFriend) return;
+        PhotonConnection photon = PhotonConnection.Instance;
+        if (photon.OfflineMode) { ShowToast("서버에 연결돼 있을 때 추가할 수 있어요"); return; }
+
+        findingFriend = true;
+        addFriendButton.interactable = false;
+        try
+        {
+            FriendRemote.FindResult found = await photon.People.FindAsync(friendInput.text);
+            if (this == null) return; // 찾는 동안 씬이 바뀌어 창이 없어졌다
+
+            switch (found.Status)
+            {
+                case FriendRemote.FindStatus.BadInput: ShowToast("풀네임(예: 철수#C2A9)이나 계정 번호를 입력해 주세요"); return;
+                case FriendRemote.FindStatus.NotFound: ShowToast("그런 플레이어를 찾지 못했어요. 풀네임을 다시 확인해 주세요"); return;
+                case FriendRemote.FindStatus.Failed: ShowToast("지금은 찾을 수 없어요. 잠시 후 다시 해 주세요"); return;
+            }
+
+            switch (photon.Friends.AddFriend(found.AccountId, found.Nickname))
+            {
+                case FriendResult.Done:
+                    friendInput.text = "";
+                    ShowToast("친구로 추가했어요");
+                    break;
+                case FriendResult.AlreadyDone: ShowToast("이미 친구예요"); break;
+                case FriendResult.Self: ShowToast("나는 친구로 추가할 수 없어요"); break;
+                case FriendResult.Blocked: ShowToast("차단을 먼저 풀어 주세요"); break;
+                case FriendResult.Full: ShowToast("친구는 100명까지 추가할 수 있어요"); break;
+                default: ShowToast("이 플레이어는 친구로 추가할 수 없어요"); break;
+            }
+        }
+        finally
+        {
+            findingFriend = false;
+            if (addFriendButton != null) addFriendButton.interactable = true;
+        }
     }
 
     // 두 목록을 다시 그린다. toTop이 아니면 보던 자리를 지킨다
@@ -601,15 +657,13 @@ public class MyInfoPopup : MonoBehaviour
             return;
         }
         removeAsked = null;
-        PhotonConnection.Instance.Friends.RemoveFriend(entry.AccountId);
-        FillLists(false);
+        PhotonConnection.Instance.Friends.RemoveFriend(entry.AccountId); // 목록은 OnFriendsChanged가 다시 그린다
         ShowToast("친구에서 삭제했어요");
     }
 
     private void Unblock(FriendEntry entry)
     {
         PhotonConnection.Instance.Friends.Unblock(entry.AccountId);
-        FillLists(false);
         ShowToast("차단을 풀었어요");
     }
 

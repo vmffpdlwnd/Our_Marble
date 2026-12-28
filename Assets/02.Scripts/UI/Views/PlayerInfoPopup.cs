@@ -8,8 +8,8 @@ using UnityEngine.UI;
 /// 플레이어 정보 창 (v1.4.1 9번). 다른 사람의 이름이나 초상화를 누르면 뜨는 작은 창이다.
 /// 여는 곳: 로비 채팅 이름(LobbyChatView), 대기방 자리(RoomSetupView), 대기방 채팅 이름(RoomSetupView). 봇과 나는 열지 않는다.
 /// 보이는 것: 초상화, 닉네임, 풀네임. 버튼: 친구 추가/삭제, 차단/해제, 신고. 프로필을 바꾸는 기능은 없다(내 정보 창에서만).
-/// 친구와 차단은 FriendService가 맡는다(지금은 이 기기에 임시 저장. v1.4.2에서 PlayFab).
-/// 풀네임은 "닉네임#계정 번호 끝 4글자"로 만든다. PlayFab의 실제 풀네임은 겹쳐서 꼬리가 더 길어진 드문 경우만 다르다 (정확한 값은 v1.4.2에서 PlayFab에 묻는다).
+/// 친구와 차단은 FriendService가 맡는다.
+/// 풀네임은 먼저 "닉네임#계정 번호 끝 4글자"로 보여 주고, PlayFab에 물어서 정확한 값으로 바꾼다. (겹쳐서 꼬리가 더 길어진 드문 경우만 다르다. v1.4.2 3번)
 /// 손가락으로도 누르기 쉽게 버튼을 크게 둔다 (v1.4.2 모바일).
 /// </summary>
 public class PlayerInfoPopup : MonoBehaviour
@@ -258,6 +258,15 @@ public class PlayerInfoPopup : MonoBehaviour
 
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
+        ShowExactFullName(target.AccountId);
+    }
+
+    // PlayFab에 저장된 풀네임으로 바꾼다. 묻는 동안 다른 사람을 열었거나 창이 없어졌으면 그만둔다
+    private async void ShowExactFullName(string accountId)
+    {
+        string exact = await PhotonConnection.Instance.People.FullNameOfAsync(accountId);
+        if (this == null || string.IsNullOrEmpty(exact) || target.AccountId != accountId) return;
+        Loc.Bind(fullNameText, "풀네임: {0}", exact);
     }
 
     /// <summary>"닉네임#계정 번호 끝 4글자". PlayFab 표시 이름과 같은 규칙의 첫 모양이다.</summary>
