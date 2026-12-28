@@ -39,9 +39,6 @@ public class PlayerState
     // 게임 상태에 넣어서 방장이 바뀌거나 재접속해도 같은 성향을 쓴다. 사람과 옛 게임 상태는 없음(기본형)
     public int? BotNumber { get; set; }
 
-    // 고른 초상화 번호. 서버가 주지 않았거나 고르지 않았으면 없음
-    public int? PortraitId { get; set; }
-
     // 고른 꾸미기 (v1.4.2 5번). 고르지 않았으면 없음 (자리의 기본 모습). 게임 중에는 바뀌지 않는다
     [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
     public Loadout Loadout { get; set; }

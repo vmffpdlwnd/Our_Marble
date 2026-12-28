@@ -1881,7 +1881,7 @@ public class UIManager : MonoBehaviour
         return index >= 0 ? Loc.T("플레이어 {0}", index + 1) : Loc.T("플레이어 {0}", playerId);
     }
 
-    // 지정한 초상화가 없으면: 서버가 준 번호(게임 상태, 없으면 대기방 정보), 그것도 없으면 내 것은 내가 고른 그림, 다른 사람은 자리 색의 기본 그림
+    // 프로필 그림. 봇은 로봇, 사람은 꾸민 캐릭터(게임 상태, 없으면 대기방 정보)
     private Sprite PortraitOf(long playerId)
     {
         if (profiles.TryGetValue(playerId, out Profile profile) && profile.Portrait != null) return profile.Portrait;

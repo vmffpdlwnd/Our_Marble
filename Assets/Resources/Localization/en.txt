@@ -823,7 +823,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 상점	Shop
 새 닉네임	New nickname
 계정	Account
-초상화	Portrait
 이메일 계정 ({0})	Email account ({0})
 이 기기의 계정 (이메일을 연결하면 다른 기기에서도 이어서 해요)	This device's account (link an email to continue on other devices)
 풀네임: 아직 저장되지 않았어요	Full name: not saved yet
