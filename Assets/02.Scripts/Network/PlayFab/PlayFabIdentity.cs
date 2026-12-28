@@ -532,13 +532,19 @@ public class PlayFabIdentity
     /// <summary>
     /// 이메일 변경을 맡는 서버 함수(CloudScript)의 이름. v1.3.3 4번에서 올린다.
     ///   { check: true }          준비됐는지만 묻는다. 돌려주는 값: { ok: true }
-    ///   { newTicket: "..." }     새 계정의 세션 티켓으로 새 계정이 부른 사람의 것인지 확인하고, 부른 사람(옛 계정)의 전적을 새 계정에 넘긴다.
+    ///   { newTicket: "..." }     새 계정의 세션 티켓으로 새 계정이 부른 사람의 것인지 확인하고, 부른 사람(옛 계정)의 전적, 제재 단계, 업적, 친구, 차단을 새 계정에 넘긴다.
     ///                            그다음 옛 계정에 옮겨 간 표시(MovedToKey, 읽기 전용 계정 데이터)를 남기고 옛 계정을 지운다. 돌려주는 값: { ok: true }
     /// </summary>
     public const string MoveAccountFunction = "moveAccount";
 
     /// <summary>이메일을 바꿔 옮겨 간 옛 계정에 서버가 남기는 표시(읽기 전용 계정 데이터). 값은 새 계정의 PlayFab ID다</summary>
     public const string MovedToKey = "MovedTo";
+
+    /// <summary>
+    /// 이메일을 바꾸기 전에, 아직 계정에 쓰지 못한 것(친구, 차단, 업적)을 쓰는 일. PhotonConnection이 넣는다 (v1.4.2 3번).
+    /// 서버가 옛 계정에 저장된 값을 옮기므로 먼저 써 둬야 한다. 쓰지 못했으면 false
+    /// </summary>
+    public Func<Task<bool>> SaveBeforeMove;
 
     // 새 계정을 만들었지만 옮기기를 끝내지 못했을 때, 같은 이메일로 다시 하면 그 계정을 다시 쓰려고 이 기기에 남기는 값 (이메일 \n 임시 비밀번호)
     private const string PendingChangeKey = "Account.PendingEmailChange";
@@ -583,6 +589,10 @@ public class PlayFabIdentity
             // 2) 서버 함수가 준비됐는지. 새 계정을 만들기 전에 물어서, 준비되지 않았으면 아무것도 바꾸지 않는다
             if (!await CallMoveAccountAsync(new { check = true }, "준비 확인"))
                 return AccountResult.Fail("SERVER_UNAVAILABLE", AccountRules.MessageFor("SERVER_UNAVAILABLE"));
+
+            // 옮길 값을 먼저 계정에 쓴다. 쓰지 못했으면 아무것도 바꾸지 않는다 (v1.4.2 3번)
+            if (SaveBeforeMove != null && !await SaveBeforeMove())
+                return AccountResult.Fail("NETWORK", AccountRules.MessageFor("NETWORK"));
 
             // 3) 새 계정. 전에 만들다 만 계정이 있으면 그 계정으로 로그인해서 이어 간다
             PlayFabRest.Result created = pendingPassword != null

@@ -122,8 +122,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>업적 진행도를 계정(PlayFab 플레이어 데이터)에 저장하고 불러오는 쪽 (v1.4.1 8번). 게임 결과 창이 한 판을 알린다</summary>
     public AchievementService Achievements { get; private set; }
 
-    /// <summary>친구와 차단 목록 (v1.4.1 9번). 지금은 이 기기에 계정별로 임시 저장한다. v1.4.2에서 PlayFab으로 옮긴다</summary>
+    /// <summary>친구와 차단 목록 (v1.4.1 9번). 계정(PlayFab 플레이어 데이터)에 저장하고, 이 기기에도 남겨 둔다 (v1.4.2 3번)</summary>
     public FriendService Friends { get; private set; }
+
+    /// <summary>풀네임이나 계정 번호로 사람을 찾고, 정확한 풀네임을 묻는 쪽 (v1.4.2 3번)</summary>
+    public FriendRemote People { get; private set; }
 
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
@@ -164,9 +167,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Playing = new PlayingRoom(Identity, Add);
         Achievements = new AchievementService(Identity, Add);
         Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
-        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore()); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        People = new FriendRemote(Identity);
+        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore(), People, Add); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
         ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
         Friends.Changed += ChatService.RefreshHidden;
+        Identity.SaveBeforeMove = async () => await Friends.SaveNowAsync() && await Achievements.SaveNowAsync(); // 이메일을 바꾸기 전에 아직 못 쓴 것을 쓴다
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -176,6 +181,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Device.NewLogin();
             Playing.NewLogin();
             Achievements.NewLogin(); // 이전 계정의 진행도가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
+            Friends.NewLogin();
             Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
@@ -336,6 +342,9 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 업적 진행도(v1.4.1 8번)를 계정에서 읽는다. 읽지 못해도 접속은 계속한다. (게임 결과 창이 뜰 때 한 번 더 읽어 본다)
         await Achievements.LoadAsync();
+
+        // 친구와 차단 목록(v1.4.2 3번)을 계정에서 읽는다. 다 읽기 전에는 이 기기에 남겨 둔 목록을 쓰므로 기다리지 않는다
+        _ = Friends.LoadAsync();
 
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)
@@ -935,7 +944,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public void OnUserSimulationMessage(NetworkRunner r, SimulationMessagePtr message) { }
 #pragma warning restore CS0618
 
-    // 친구와 차단 목록의 임시 저장소 (v1.4.1 9번). v1.4.2에서 PlayFab 저장으로 바꾼다
+    // 친구와 차단 목록을 이 기기에 남겨 두는 곳 (v1.4.1 9번). 계정에서 읽기 전과 연결이 없을 때 쓴다
     private sealed class PrefsFriendStore : FriendService.IStore
     {
         public string Load(string key) => PlayerPrefs.GetString(key, "");
