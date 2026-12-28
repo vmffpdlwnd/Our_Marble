@@ -21,6 +21,7 @@
 //
 // 음성 중계 (v1.4.1 2번): POST /turn (헤더 X-Authorization: PlayFab 세션 티켓)
 //   { "iceServers": [ ... ] }  Cloudflare TURN의 잠깐 쓰는 접속 정보. TURN 키는 Worker의 비밀 값(TURN_KEY_ID, TURN_KEY_API_TOKEN)
+//   VOICE_OFF가 "1"이면 아무에게도 주지 않는다 (503. 음성을 닫을 때. 새 빌드의 버튼은 Title Data GameLive의 voice로 숨긴다)
 //   401 계정 확인 실패, 403 온라인 차단, 429 너무 자주, 503 키 없음이나 발급 실패
 
 import { DurableObject } from "cloudflare:workers";
@@ -223,6 +224,7 @@ export class LobbyChatRoom extends DurableObject {
 async function handleTurn(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== "POST") return reply(405, { error: "method" });
+  if (env.VOICE_OFF === "1") return reply(503, { error: "off" });
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return reply(503, { error: "not configured" });
 
   const ticket = request.headers.get("X-Authorization");

@@ -15,6 +15,8 @@ public sealed class GameLiveData
     public string NoticeKo = "";
     public string NoticeEn = "";
 
+    public bool VoiceOff;               // 음성 채팅을 끈다 (v1.4.2 4번). 값이 없으면 켜짐
+
     /// <summary>순위 보정과 황금열쇠 점수 숫자 (BalanceRules). 이름은 BalanceRules.ApplyNumbers가 아는 것만 쓴다</summary>
     public readonly Dictionary<string, double> Balance = new Dictionary<string, double>();
 
@@ -34,8 +36,10 @@ public sealed class GameLiveData
 /// PlayFab Title Data의 GameLive 키에 값을 넣어 두면 게임이 켜질 때(로비 연결) 받아서 쓴다. 배포와 스토어 심사가 필요 없다.
 /// 읽는 일(PlayFab 호출)은 PhotonConnection이 하고, 여기는 받은 글을 읽고 적용만 한다. 값이 없거나 깨졌으면 기본값이다.
 ///   예: { "notice": { "id": 1, "ko": "오늘 밤 점검이 있어요", "en": "Maintenance tonight" },
+///         "voice": false,
 ///         "balance": { "ActivePercent": 65, "WorldTravelScore": 40 },
 ///         "bot": { "RealEstate": { "SafeCashReserve": 150000 } } }
+/// voice가 false면 음성 버튼을 숨기고 연결하지 않는다. (옛 빌드는 이 값을 몰라서 중계만 Worker의 VOICE_OFF로 멈춘다)
 /// 숫자는 봇과 순위 보정처럼 호스트만 계산하는 것만 받는다. 모두가 같이 계산해야 하는 규칙 숫자는 방 메시지를 바꿔야 해서 넣지 않았다.
 /// Unity 기능을 쓰지 않는 클래스다.
 /// </summary>
@@ -67,6 +71,8 @@ public static class GameLiveRules
             data.NoticeKo = ReadText(notice["ko"]);
             data.NoticeEn = ReadText(notice["en"]);
         }
+
+        data.VoiceOff = IsOff(root["voice"]);
 
         if (root["balance"] is JObject balance) ReadNumbers(balance, data.Balance);
 
@@ -110,6 +116,13 @@ public static class GameLiveRules
         if (token == null || token.Type == JTokenType.Null) return false;
         if (!double.TryParse(token.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number)) return false;
         return !double.IsNaN(number) && !double.IsInfinity(number);
+    }
+
+    // 분명히 끈 값(false, "false", "off", 0)일 때만 끈다. 없거나 잘못 적은 값이면 켜 둔다
+    private static bool IsOff(JToken token)
+    {
+        string text = ReadText(token).ToLowerInvariant();
+        return text == "false" || text == "off" || text == "0";
     }
 
     private static int ReadInt(JToken token)

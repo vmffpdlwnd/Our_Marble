@@ -605,7 +605,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         GameLiveRules.Apply(Live);
         Add(json.Length == 0
             ? "게임 안 업데이트 값 없음 (기본값)"
-            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종)");
+            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종, 음성 {(Live.VoiceOff ? "꺼짐" : "켜짐")})");
     }
 
     /// <summary>

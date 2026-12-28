@@ -286,16 +286,17 @@ public class PlayerInfoView : UIView
         if (islandTurns > 0 && islandText != null) islandText.text = Loc.T(StageText.Of("무인도 {0}턴"), islandTurns);
     }
 
-    // ───── 신고 버튼 (v1.4.0) ─────
+    // ───── 플레이어 정보 버튼 (v1.4.2 4번. 전에는 신고 버튼) ─────
     // 등수 배지가 있는 쪽의 아래 모서리에 둔다. (카드마다 초상화와 글이 있는 쪽이 달라서, 배지 쪽이 항상 비어 있다)
-    private Button reportButton;
+    private Button infoButton;
 
-    /// <summary>신고 버튼. onReport가 null이면 숨긴다. (자기 자신, 봇)</summary>
-    public void SetReport(Action onReport)
+    /// <summary>플레이어 정보 창(친구, 차단, 신고)을 여는 버튼. 초상화를 눌러도 열린다. onOpenInfo가 null이면 숨긴다. (자기 자신, 봇)</summary>
+    public void SetOpenInfo(Action onOpenInfo)
     {
+        PlayerInfoPopup.SetClick(portraitImage, onOpenInfo);
         if (rankBadge == null) return;
         var badge = (RectTransform)rankBadge.transform;
-        Button button = ReportPopup.SetButton(ref reportButton, badge.parent, rankBadge, rankText, onReport);
+        Button button = ReportPopup.SetInfoButton(ref infoButton, badge.parent, rankBadge, rankText, onOpenInfo);
         if (button == null) return;
 
         var rect = (RectTransform)button.transform;
