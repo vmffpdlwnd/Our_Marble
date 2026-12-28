@@ -63,7 +63,7 @@ public class PlayerInfoPopup : MonoBehaviour
         if (index >= 0)
         {
             if (players[index].bot) return; // 봇은 열지 않는다
-            if (face == null) face = PortraitLibrary.For(players[index].portraitId, index);
+            if (face == null) face = CharacterPortrait.For(players[index].loadout, index);
             if (string.IsNullOrEmpty(nickname)) nickname = players[index].nickname;
         }
 
@@ -254,7 +254,7 @@ public class PlayerInfoPopup : MonoBehaviour
         target = shown;
         PhotonConnection.Instance.Friends.Remember(target.AccountId, target.Nickname); // 닉네임이 바뀌었으면 목록의 이름도 바꾼다
 
-        portrait.sprite = target.Portrait != null ? target.Portrait : PortraitLibrary.Default(0);
+        portrait.sprite = target.Portrait != null ? target.Portrait : CharacterPortrait.For(null, 0); // 로비 채팅에서 연 사람의 모습은 몰라서 기본 모습
         nameText.text = Loc.TName(target.Nickname ?? "");
         Loc.Bind(fullNameText, "풀네임: {0}", FullName(target.Nickname, target.AccountId));
         Refresh();

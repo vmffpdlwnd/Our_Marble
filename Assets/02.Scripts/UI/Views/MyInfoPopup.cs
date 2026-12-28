@@ -7,9 +7,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 내 정보 창 (v1.4.1 9번). 로비의 프로필 초상화를 누르면 열린다. 로비에서만 열리고(방 안이면 열지 않는다), 프로필 변경은 이 창에서만 한다.
-/// 탭은 프로필(닉네임, 계정, 초상화), 꾸미기(CosmeticPanel), 업적(목록), 친구(풀네임이나 계정 번호로 추가, 친구와 차단 목록, 삭제와 차단 해제), 상점(준비 중 안내. 분리 작업에서 채운다).
+/// 탭은 프로필(내 캐릭터, 닉네임, 계정), 꾸미기(CosmeticPanel), 업적(목록), 친구(풀네임이나 계정 번호로 추가, 친구와 차단 목록, 삭제와 차단 해제), 상점(준비 중 안내. 분리 작업에서 채운다).
 /// 씬과 프리팹을 고치지 않고 코드로 만든다. 만드는 방법과 모양은 신고 창(ReportPopup), 규칙 안내 창(RulesGuidePopup)과 같다.
-/// 닉네임 저장, 초상화 선택, 로그아웃, 이메일 화면 이동은 로비(LobbyManager)가 넘겨 준 함수로 한다. 이 창은 화면만 맡는다.
+/// 닉네임 저장, 로그아웃, 이메일 화면 이동은 로비(LobbyManager)가 넘겨 준 함수로 한다. 이 창은 화면만 맡는다.
 /// </summary>
 public class MyInfoPopup : MonoBehaviour
 {
@@ -19,7 +19,6 @@ public class MyInfoPopup : MonoBehaviour
     private const float TabWidth = 196f;
     private const float TabHeight = 56f;
     private const float TabGap = 12f;
-    private const float PortraitCell = 112f;
     private const int EmailMaxChars = 26; // 계정 줄에 보여 줄 이메일의 최대 글자 수 (타이틀의 계정 카드와 같다)
 
     /// <summary>닉네임 칸의 최대 글자 수. 타이틀의 닉네임 칸(씬에서 20)과 같아야 한다.</summary>
@@ -35,7 +34,6 @@ public class MyInfoPopup : MonoBehaviour
     /// <summary>로비가 넘겨 주는 일들. 창을 열 때마다 새로 받는다.</summary>
     public sealed class Actions
     {
-        public Action<int> PickPortrait;          // 초상화를 골랐다
         public Func<string, bool> ChangeNickname; // 닉네임을 바꾼다. 바꾸기 시작했으면 true (방 안 등 못 바꾸면 false)
         public Action Logout;                     // 로그아웃 (이메일 계정만)
         public Action OpenEmailCard;              // 타이틀의 이메일 계정 카드로 간다
@@ -48,7 +46,7 @@ public class MyInfoPopup : MonoBehaviour
     private int selected;
 
     // 프로필 탭
-    private Image bigPortrait;
+    private CharacterImage character;
     private TMP_InputField nicknameInput;
     private Button nicknameButton;
     private TMP_Text accountText;
@@ -56,7 +54,6 @@ public class MyInfoPopup : MonoBehaviour
     private Button emailButton;
     private Button logoutButton;
     private bool logoutConfirmed;
-    private readonly List<PortraitItem> portraitItems = new List<PortraitItem>();
 
     // 꾸미기 탭 (v1.4.2 5번)
     private CosmeticPanel cosmeticPanel;
@@ -72,6 +69,7 @@ public class MyInfoPopup : MonoBehaviour
     private TMP_InputField friendInput;
     private Button addFriendButton;
     private bool findingFriend; // 친구를 찾는 중. 두 번 눌러도 한 번만 찾는다
+    private CosmeticService cosmetics; // 꾸미기가 바뀌면 프로필 탭의 캐릭터를 다시 그리려고 구독한 곳
     private FriendService watched; // 목록이 바뀌면 다시 그리려고 구독한 곳
     private string removeAsked; // 삭제를 한 번 누른 친구의 계정 번호. 한 번 더 누르면 지운다
 
@@ -82,12 +80,6 @@ public class MyInfoPopup : MonoBehaviour
         public TMP_Text Empty;
         public ScrollRect Scroll;
         public RectTransform Content;
-    }
-
-    private sealed class PortraitItem
-    {
-        public int Id;
-        public Image Ring;
     }
 
     /// <param name="shapeSource">바탕 모양을 빌려 올 그림</param>
@@ -131,7 +123,8 @@ public class MyInfoPopup : MonoBehaviour
 
     private void OnEnable()
     {
-        PortraitLibrary.Changed += RefreshPortraits;
+        cosmetics = PhotonConnection.Instance != null ? PhotonConnection.Instance.Cosmetics : null;
+        if (cosmetics != null) cosmetics.Changed += OnCosmeticsChanged;
         SceneManager.sceneLoaded += OnSceneLoaded;
         watched = PhotonConnection.Instance != null ? PhotonConnection.Instance.Friends : null;
         if (watched != null) watched.Changed += OnFriendsChanged;
@@ -139,7 +132,8 @@ public class MyInfoPopup : MonoBehaviour
 
     private void OnDisable()
     {
-        PortraitLibrary.Changed -= RefreshPortraits;
+        if (cosmetics != null) cosmetics.Changed -= OnCosmeticsChanged;
+        cosmetics = null;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         if (watched != null) watched.Changed -= OnFriendsChanged;
         watched = null;
@@ -247,85 +241,61 @@ public class MyInfoPopup : MonoBehaviour
     }
 
     // ───────────── 프로필 탭 ─────────────
-    // 위: 큰 초상화 | 닉네임 칸과 변경 버튼, 계정 줄, 계정 버튼들
-    // 아래: 초상화 고르기 (스크롤)
+    // 왼쪽: 내 캐릭터와 꾸미기 버튼 | 오른쪽: 닉네임 칸과 변경 버튼, 계정 줄, 계정 버튼들
 
     private GameObject BuildProfilePanel(RectTransform panel)
     {
-        // 큰 초상화
-        var portraitRect = ReportPopup.NewRect("Portrait", panel);
-        portraitRect.anchorMin = portraitRect.anchorMax = new Vector2(0f, 1f);
-        portraitRect.pivot = new Vector2(0f, 1f);
-        portraitRect.sizeDelta = new Vector2(176f, 176f);
-        portraitRect.anchoredPosition = new Vector2(8f, -4f);
-        bigPortrait = AddRoundPortrait(portraitRect, UIPalette.Mint, 6f);
+        // 내 캐릭터
+        var box = ReportPopup.NewRect("CharacterBox", panel);
+        box.anchorMin = Vector2.zero;
+        box.anchorMax = new Vector2(0f, 1f);
+        box.pivot = new Vector2(0f, 0.5f);
+        box.sizeDelta = new Vector2(300f, 0f);
+        box.anchoredPosition = Vector2.zero;
+        ReportPopup.AddShape(box, UIPalette.PlayerLightColor(0));
+        var characterRect = ReportPopup.NewRect("Character", box);
+        ReportPopup.Stretch(characterRect);
+        character = characterRect.gameObject.AddComponent<CharacterImage>();
+
+        Button styleButton = ReportPopup.CreateButton(box, "StyleButton", "꾸미기", UIPalette.Mint, Color.white, 26f);
+        var styleRect = (RectTransform)styleButton.transform;
+        styleRect.anchorMin = styleRect.anchorMax = styleRect.pivot = new Vector2(0.5f, 0f);
+        styleRect.sizeDelta = new Vector2(220f, 60f);
+        styleRect.anchoredPosition = new Vector2(0f, 24f);
+        styleButton.onClick.AddListener(() => Select(CosmeticTab));
 
         // 닉네임 줄
-        const float left = 216f;
-        TMP_Text nicknameLabel = NewLeftText("NicknameLabel", panel, 26f, UIPalette.InkSub, left, -4f, 160f, 64f);
+        const float left = 340f;
+        TMP_Text nicknameLabel = NewLeftText("NicknameLabel", panel, 26f, UIPalette.InkSub, left, -72f, 120f, 64f);
         Loc.Bind(nicknameLabel, "닉네임");
 
         nicknameInput = CreateInput(panel, "NicknameInput", "새 닉네임", NicknameLimit);
-        PlaceLeft((RectTransform)nicknameInput.transform, left + 160f, -4f, 420f, 64f);
+        PlaceLeft((RectTransform)nicknameInput.transform, left + 128f, -72f, 420f, 64f);
         nicknameInput.onValidateInput += NicknameChar;
         nicknameInput.onSubmit.AddListener(_ => SubmitNickname());
 
         nicknameButton = ReportPopup.CreateButton(panel, "NicknameButton", "변경", UIPalette.Mint, Color.white, 26f);
-        PlaceLeft((RectTransform)nicknameButton.transform, left + 596f, -4f, 140f, 64f);
+        PlaceLeft((RectTransform)nicknameButton.transform, left + 560f, -72f, 140f, 64f);
         nicknameButton.onClick.AddListener(SubmitNickname);
 
         // 계정 줄
-        TMP_Text accountLabel = NewLeftText("AccountLabel", panel, 26f, UIPalette.InkSub, left, -84f, 160f, 40f);
+        TMP_Text accountLabel = NewLeftText("AccountLabel", panel, 26f, UIPalette.InkSub, left, -188f, 120f, 40f);
         Loc.Bind(accountLabel, "계정");
-        accountText = NewLeftText("AccountText", panel, 26f, UIPalette.Ink, left + 160f, -84f, 600f, 40f);
-        fullNameText = NewLeftText("FullNameText", panel, 22f, UIPalette.InkSub, left + 160f, -120f, 600f, 32f);
+        accountText = NewLeftText("AccountText", panel, 26f, UIPalette.Ink, left + 128f, -188f, 572f, 40f);
+        fullNameText = NewLeftText("FullNameText", panel, 22f, UIPalette.InkSub, left + 128f, -232f, 572f, 32f);
 
         // 계정 버튼들: 계정 번호 복사 | 이메일 연결(또는 변경) | 로그아웃(이메일 계정만)
         Button copyButton = ReportPopup.CreateButton(panel, "CopyIdButton", "계정 번호 복사", UIPalette.Neutral, UIPalette.Ink, 22f);
-        PlaceLeft((RectTransform)copyButton.transform, left, -160f, 230f, 52f);
+        PlaceLeft((RectTransform)copyButton.transform, left, -316f, 225f, 60f);
         copyButton.onClick.AddListener(() => ShowToastText(AppLinks.CopyAccountId()));
 
         emailButton = ReportPopup.CreateButton(panel, "EmailButton", "이메일 연결", UIPalette.Neutral, UIPalette.Ink, 22f);
-        PlaceLeft((RectTransform)emailButton.transform, left + 246f, -160f, 230f, 52f);
+        PlaceLeft((RectTransform)emailButton.transform, left + 237f, -316f, 225f, 60f);
         emailButton.onClick.AddListener(() => actions?.OpenEmailCard?.Invoke());
 
         logoutButton = ReportPopup.CreateButton(panel, "LogoutButton", "로그아웃", UIPalette.RedBg, UIPalette.RedText, 22f);
-        PlaceLeft((RectTransform)logoutButton.transform, left + 492f, -160f, 230f, 52f);
+        PlaceLeft((RectTransform)logoutButton.transform, left + 474f, -316f, 226f, 60f);
         logoutButton.onClick.AddListener(PressLogout);
-
-        // 초상화 고르기
-        TMP_Text portraitTitle = NewLeftText("PortraitTitle", panel, 28f, UIPalette.Ink, 8f, -232f, 400f, 40f);
-        portraitTitle.fontStyle = FontStyles.Bold;
-        Loc.Bind(portraitTitle, "초상화");
-
-        RectTransform grid = NewScroll(panel, "PortraitScroll", 280f, out _);
-        var layout = grid.gameObject.AddComponent<GridLayoutGroup>();
-        layout.cellSize = new Vector2(PortraitCell, PortraitCell);
-        layout.spacing = new Vector2(20f, 20f);
-        layout.padding = new RectOffset(8, 8, 8, 8);
-        layout.childAlignment = TextAnchor.UpperLeft;
-
-        foreach (int id in PortraitLibrary.Ids)
-        {
-            int picked = id; // 눌렀을 때 쓸 번호
-            var cell = ReportPopup.NewRect("Portrait" + id, grid);
-            Image ring = cell.gameObject.AddComponent<Image>();
-            ring.sprite = CircleSprite.Get();
-            ring.color = UIPalette.Neutral;
-            var button = cell.gameObject.AddComponent<Button>();
-            button.targetGraphic = ring;
-            button.onClick.AddListener(() => PickPortrait(picked));
-
-            var inner = ReportPopup.NewRect("Inner", cell);
-            ReportPopup.Stretch(inner);
-            inner.offsetMin = new Vector2(6f, 6f);
-            inner.offsetMax = new Vector2(-6f, -6f);
-            Image face = AddRoundPortrait(inner, Color.clear, 0f);
-            face.sprite = PortraitLibrary.Get(id);
-
-            portraitItems.Add(new PortraitItem { Id = id, Ring = ring });
-        }
-        LayoutRebuilder.ForceRebuildLayoutImmediate(grid);
 
         return panel.gameObject;
     }
@@ -335,7 +305,7 @@ public class MyInfoPopup : MonoBehaviour
         nicknameInput.SetTextWithoutNotify(LocalPlayer.Nickname ?? "");
         logoutConfirmed = false;
         RefreshAccount();
-        RefreshPortraits();
+        RefreshCharacter();
     }
 
     // 계정 줄: 이메일 계정인지, 풀네임, 이메일 버튼 글자, 로그아웃 버튼(이메일 계정만)
@@ -356,19 +326,17 @@ public class MyInfoPopup : MonoBehaviour
         logoutButton.gameObject.SetActive(identity.HasEmail); // 이 기기의 계정은 로그아웃하면 돌아올 수 없어서 버튼을 두지 않는다
     }
 
-    private void RefreshPortraits()
+    // 고른 모습의 캐릭터. 옷 색은 게임에서 자리 색이 되고, 여기서는 1번 자리(분홍)로 보여 준다
+    private void RefreshCharacter()
     {
-        if (bigPortrait == null) return;
-        bigPortrait.sprite = PortraitLibrary.Selected;
-        int current = PortraitLibrary.SelectedId;
-        foreach (PortraitItem item in portraitItems)
-            item.Ring.color = item.Id == current ? UIPalette.Mint : UIPalette.Neutral;
+        Loadout basic = Loadout.DefaultFor(0);
+        Loadout chosen = PhotonConnection.Instance.Cosmetics.Chosen;
+        character.Show(chosen != null ? chosen.Normalized(basic) : basic, UIPalette.PlayerColor(0), 1.7f, 124f);
     }
 
-    private void PickPortrait(int id)
+    private void OnCosmeticsChanged()
     {
-        if (id == PortraitLibrary.SelectedId) return;
-        actions?.PickPortrait?.Invoke(id); // 로비가 PortraitLibrary.Select를 하면 Changed로 다시 그려진다
+        if (selected == 0 && character != null) RefreshCharacter();
     }
 
     // 닉네임에는 서식 문자(< >)와 탭을 넣을 수 없다 (타이틀의 닉네임 칸과 같다)
@@ -738,34 +706,6 @@ public class MyInfoPopup : MonoBehaviour
         text.fontSizeMin = 14f;
         text.fontSizeMax = size;
         return text;
-    }
-
-    // 둥근 초상화: 원 모양으로 자르는 칸 안에 그림을 넣는다. ringColor가 보이는 테두리 두께는 ring
-    private static Image AddRoundPortrait(RectTransform rect, Color ringColor, float ring)
-    {
-        if (ring > 0f)
-        {
-            Image back = rect.gameObject.AddComponent<Image>();
-            back.sprite = CircleSprite.Get();
-            back.color = ringColor;
-            back.raycastTarget = false;
-        }
-
-        var mask = ReportPopup.NewRect("Mask", rect);
-        ReportPopup.Stretch(mask);
-        mask.offsetMin = new Vector2(ring, ring);
-        mask.offsetMax = new Vector2(-ring, -ring);
-        Image maskImage = mask.gameObject.AddComponent<Image>();
-        maskImage.sprite = CircleSprite.Get();
-        maskImage.raycastTarget = false;
-        mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-        var face = ReportPopup.NewRect("Face", mask);
-        ReportPopup.Stretch(face);
-        Image image = face.gameObject.AddComponent<Image>();
-        image.preserveAspect = true;
-        image.raycastTarget = false;
-        return image;
     }
 
     // top부터 탭 영역 바닥까지 위아래로 밀어 보는 영역. 안쪽 내용(content)을 돌려준다

@@ -23,9 +23,18 @@ public sealed class CosmeticSheet
     public Sprite[] Frames;    // 빈 칸은 null
 }
 
+/// <summary>프로필 그림의 한 조각. 자리는 512x512 칸의 왼쪽 아래 기준이고, 픽셀 줄은 아래에서 위로 간다. (CharacterPortrait가 합친다)</summary>
+public sealed class PortraitPiece
+{
+    public int Order;
+    public CosmeticTint Tint;
+    public int Left, Bottom, Width, Height;
+    public Color32[] Pixels;
+}
+
 /// <summary>
 /// 꾸미기 그림을 불러오는 곳 (v1.4.2 5번). 불러오는 코드는 여기에만 둔다. (방식을 바꾸게 되면 이 파일만 고친다)
-/// 그림은 StreamingAssets/Cosmetics/상품 이름.png이고, 자르는 자리는 같은 폴더의 index.json에 있다.
+/// 그림은 StreamingAssets/Cosmetics/상품 이름.png이고, 자르는 자리는 같은 폴더의 index.json에 있다. 프로필 그림의 조각은 Portraits 폴더에 있다.
 /// 처음 화면이 뜨기 전에 받는 파일에 들어가지 않게 StreamingAssets에 두고, 로비에 처음 들어올 때 받는다. (배경음과 같은 방식)
 /// 받지 못해도 게임은 그대로 한다. 말은 옛 그림으로 보이고, 다음에 다시 부를 때 한 번 더 받아 본다.
 /// </summary>
@@ -41,6 +50,8 @@ public class CosmeticArt : MonoBehaviour
     private static CosmeticArt instance;
     private readonly Dictionary<string, CosmeticSheet[]> loaded = new Dictionary<string, CosmeticSheet[]>();
     private readonly HashSet<string> wanted = new HashSet<string>(); // 받을 것 (받는 중인 것 포함)
+    private readonly Dictionary<string, PortraitPiece[]> portraits = new Dictionary<string, PortraitPiece[]>();
+    private readonly HashSet<string> wantedPortraits = new HashSet<string>();
     private JObject index;
     private bool running;
 
@@ -86,6 +97,31 @@ public class CosmeticArt : MonoBehaviour
     public static CosmeticSheet[] Get(string id) =>
         instance != null && instance.loaded.TryGetValue(id, out CosmeticSheet[] sheets) ? sheets : null;
 
+    // ───────────── 프로필 그림의 조각 ─────────────
+
+    /// <summary>프로필 그림의 조각을 하나 받을 때마다 불린다.</summary>
+    public static event Action PortraitLoaded;
+
+    /// <summary>상품들의 프로필 조각을 받기 시작한다. 이미 받았거나 받는 중이면 아무것도 하지 않는다.</summary>
+    public static void RequestPortraits(IEnumerable<string> ids)
+    {
+        if (instance == null) Create();
+        if (!instance.portraits.ContainsKey(CommonId)) instance.wantedPortraits.Add(CommonId);
+        foreach (string id in ids) if (!instance.portraits.ContainsKey(id)) instance.wantedPortraits.Add(id);
+        if (!instance.running && instance.wantedPortraits.Count > 0) instance.StartCoroutine(instance.LoadWanted());
+    }
+
+    /// <summary>상품들의 프로필 조각이 모두 준비됐는지. (항상 그리는 것 포함)</summary>
+    public static bool IsPortraitReady(IEnumerable<string> ids)
+    {
+        if (instance == null || !instance.portraits.ContainsKey(CommonId)) return false;
+        foreach (string id in ids) if (!instance.portraits.ContainsKey(id)) return false;
+        return true;
+    }
+
+    /// <summary>상품의 프로필 조각들. 상반신에 안 보이는 상품(신발)은 비어 있다. 준비된 뒤에 부른다.</summary>
+    public static PortraitPiece[] GetPortrait(string id) => instance.portraits[id];
+
     /// <summary>층에 곱할 색.</summary>
     public static Color ColorOf(CosmeticTint tint, Loadout look, Color seatColor)
     {
@@ -113,17 +149,37 @@ public class CosmeticArt : MonoBehaviour
     {
         running = true;
         if (index == null) yield return LoadIndex();
-        if (index == null) wanted.Clear();
-
-        while (wanted.Count > 0)
+        if (index == null)
         {
-            string id = null;
-            foreach (string next in wanted) { id = next; break; }
+            wanted.Clear();
+            wantedPortraits.Clear();
+        }
+
+        while (wanted.Count > 0 || wantedPortraits.Count > 0)
+        {
+            // 프로필 그림은 로비에 바로 보여서 먼저 받는다
+            if (wantedPortraits.Count > 0)
+            {
+                string portrait = First(wantedPortraits);
+                if (index["portraits"]?[portrait] is JObject art) yield return LoadPortrait(portrait, art);
+                else portraits[portrait] = new PortraitPiece[0]; // 신발처럼 상반신에 안 보이는 상품
+                wantedPortraits.Remove(portrait);
+                if (portraits.ContainsKey(portrait)) PortraitLoaded?.Invoke();
+                continue;
+            }
+
+            string id = First(wanted);
             if (index["items"]?[id] is JObject item) yield return LoadItem(id, item);
             else Debug.LogWarning($"[CosmeticArt] index.json에 {id}이(가) 없습니다");
             wanted.Remove(id);
         }
         running = false;
+    }
+
+    private static string First(HashSet<string> set)
+    {
+        foreach (string id in set) return id;
+        return null;
     }
 
     private IEnumerator LoadIndex()
@@ -167,6 +223,30 @@ public class CosmeticArt : MonoBehaviour
         }
     }
 
+    // 프로필 조각은 겹쳐서 한 장으로 만들어야 해서 픽셀을 읽어 둔다
+    private IEnumerator LoadPortrait(string id, JObject item)
+    {
+        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(Url($"Portraits/{id}.png"), false))
+        {
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogWarning($"[CosmeticArt] 프로필 그림 {id}을(를) 받지 못했습니다: {request.error}");
+                yield break;
+            }
+            try
+            {
+                Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                portraits[id] = CutPortrait(texture.GetPixels32(), texture.width, texture.height, (JArray)item["sheets"]);
+                Destroy(texture);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[CosmeticArt] 프로필 그림 {id}을(를) 자르지 못했습니다: {e.Message}");
+            }
+        }
+    }
+
     // 웹은 게임과 같은 곳의 주소, Windows와 에디터는 설치 폴더의 파일
     private static string Url(string file)
     {
@@ -203,6 +283,30 @@ public class CosmeticArt : MonoBehaviour
             result[s] = new CosmeticSheet { Order = (int)sheets[s]["layer"], Tint = TintOf((string)sheets[s]["tint"]), Frames = sprites };
         }
         return result;
+    }
+
+    /// <summary>프로필 조각을 자른다. 칸은 [x, y, w, h, ox, oy]로 말의 그림과 같고, 원래 칸은 512x512다.</summary>
+    public static PortraitPiece[] CutPortrait(Color32[] pixels, int width, int height, JArray sheets)
+    {
+        var pieces = new PortraitPiece[sheets.Count];
+        for (int s = 0; s < sheets.Count; s++)
+        {
+            var frame = (JArray)sheets[s]["frame"];
+            int x = (int)frame[0], y = (int)frame[1], w = (int)frame[2], h = (int)frame[3];
+            var cut = new Color32[w * h];
+            for (int row = 0; row < h; row++) Array.Copy(pixels, (height - y - h + row) * width + x, cut, row * w, w);
+            pieces[s] = new PortraitPiece
+            {
+                Order = (int)sheets[s]["layer"],
+                Tint = TintOf((string)sheets[s]["tint"]),
+                Left = (int)frame[4],
+                Bottom = CharacterPortrait.ArtSize - (int)frame[5] - h,
+                Width = w,
+                Height = h,
+                Pixels = cut,
+            };
+        }
+        return pieces;
     }
 
     private static CosmeticTint TintOf(string name)

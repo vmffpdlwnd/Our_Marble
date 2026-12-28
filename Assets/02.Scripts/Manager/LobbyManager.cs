@@ -176,6 +176,7 @@ public class LobbyManager : MonoBehaviour
     private TMP_Text recordText; // 전적 칸 (ProfileCard/RecordCard/RecordText). 씬에 없으면 null이고 건너뛴다
     private Button profilePortraitButton;
     private Image profilePortraitImage;
+    private CosmeticService cosmetics; // 고른 꾸미기가 바뀌면 프로필 그림을 다시 그리려고 구독한 곳
     private Button quickStartButton, createRoomButton;
     private Button joinByCodeButton;      // 코드로 입장 (SidePanel/JoinByCodeButton). 씬에 없으면 건너뛴다
     private JoinByCodePopup joinByCode;   // 방 코드를 넣는 창 (Canvas_Password를 방 코드 입력 창으로 쓴다)
@@ -330,7 +331,8 @@ public class LobbyManager : MonoBehaviour
         RoomChatBridge.Attach(); // 방 채팅은 씬이 바뀌어도 남는 LobbyNetwork에 잇는다 (게임 씬에서도 쓴다)
         
         Net.OnConnected += HandleConnected;
-        PortraitLibrary.Changed += HandlePortraitChanged;
+        cosmetics = PhotonConnection.Instance.Cosmetics;
+        cosmetics.Changed += HandlePortraitChanged;
         SettingsView.NewbieChanged += SendNewbieOption;
     }
 
@@ -338,6 +340,7 @@ public class LobbyManager : MonoBehaviour
     {
         Loc.Changed -= OnLanguageChanged;
         if (LobbyChat != null) LobbyChat.CountChanged -= UpdateConnectionText;
+        if (cosmetics != null) cosmetics.Changed -= HandlePortraitChanged;
         if (Net == null) return;
         Net.OnRoomEntered -= HandleRoomEntered;
         Net.OnRoomLeft -= HandleRoomLeft;
@@ -347,7 +350,6 @@ public class LobbyManager : MonoBehaviour
         Net.OnLobbyError -= HandleLobbyError;
         
         Net.OnConnected -= HandleConnected;
-        PortraitLibrary.Changed -= HandlePortraitChanged;
         SettingsView.NewbieChanged -= SendNewbieOption;
     }
 
@@ -1199,10 +1201,9 @@ public class LobbyManager : MonoBehaviour
                     IsEmpty = false,
                     Name = p.nickname,
                     ColorIndex = i, // 서버 데이터에 색이 없어서 자리 순서로 정한다
-                    // 서버가 준 초상화. 없으면(봇, 고르지 않은 사람) 내 것은 내가 고른 그림, 다른 사람은 자리 색의 기본 그림
+                    // 꾸민 캐릭터 (v1.4.2 5번). 방 정보에 없으면 내 것은 내가 고른 모습, 다른 사람은 자리의 기본 모습
                     Portrait = p.bot ? PortraitLibrary.Bot // 봇은 전용 로봇 초상화
-                             : p.portraitId.HasValue ? PortraitLibrary.For(p.portraitId, i)
-                             : i == local ? PortraitLibrary.Selected : PortraitLibrary.Default(i),
+                             : CharacterPortrait.For(p.loadout ?? (i == local ? PhotonConnection.Instance.Cosmetics.Chosen : null), i),
                     IsHost = pHost,
                     IsBot = p.bot,
                     IsReady = pHost || p.ready || p.bot, // 봇은 항상 준비된 상태
@@ -1608,14 +1609,13 @@ public class LobbyManager : MonoBehaviour
 
     #region 내 정보
 
-    // 내 정보 창 (v1.4.1 9번): 초상화와 닉네임 변경, 계정, 업적, 친구, 상점. 로비에서만 연다
+    // 내 정보 창 (v1.4.1 9번): 닉네임 변경, 꾸미기, 계정, 업적, 친구, 상점. 로비에서만 연다
     // (방 안에서는 대기방이 로비를 덮어서 원래 안 눌리지만 막아 둔다)
     private void OpenMyInfo()
     {
         if (Busy || !CanRequest || HasRoom) return;
         MyInfoPopup.Show(refreshButton != null ? refreshButton.image : null, nicknameText, new MyInfoPopup.Actions
         {
-            PickPortrait = ChoosePortrait,
             ChangeNickname = ChangeNickname,
             Logout = LogoutToLogin,
             OpenEmailCard = GoToEmailSignup,
@@ -1663,20 +1663,13 @@ public class LobbyManager : MonoBehaviour
         PhotonConnection.Instance.Identity.ResetIdentity();
     }
 
-    // 선택창에서 초상화를 골랐다: 이 기기에 적용하고 서버에 저장을 요청한다. (방 안이면 서버가 ROOM_UPDATED로 다른 사람에게도 알린다)
-    private void ChoosePortrait(int id)
-    {
-        PortraitLibrary.Select(id);
-        if (CanRequest) LobbyNetwork.Instance.SendSetPortraitRequest(id);
-    }
-
-    // 뉴비 옵션(v1.3)을 호스트에 알린다. 방 밖이면 호스트가 기억해 두었다가 방에 들어갈 때 쓴다. (초상화와 같은 방식)
+    // 뉴비 옵션(v1.3)을 호스트에 알린다. 방 밖이면 호스트가 기억해 두었다가 방에 들어갈 때 쓴다.
     private void SendNewbieOption()
     {
         if (Net != null && IsUsable) Net.SendSetNewbieRequest(SettingsView.NewbieOn);
     }
 
-    // 내가 초상화를 골랐다: 내 정보와 (방 안이라면) 대기방의 내 자리에 바로 보인다
+    // 내가 꾸미기를 골랐다 (또는 계정에서 읽어 왔다): 내 정보와 (방 안이라면) 대기방의 내 자리에 바로 보인다
     private void HandlePortraitChanged()
     {
         RefreshProfilePortrait();
@@ -1686,7 +1679,7 @@ public class LobbyManager : MonoBehaviour
     private void RefreshProfilePortrait()
     {
         if (profilePortraitImage == null) return;
-        var portrait = PortraitLibrary.Selected;
+        var portrait = CharacterPortrait.For(PhotonConnection.Instance.Cosmetics.Chosen, 0);
         profilePortraitImage.sprite = portrait;
         profilePortraitImage.color = portrait != null ? Color.white : UIPalette.PlayerColor(0);
     }

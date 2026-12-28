@@ -1895,10 +1895,9 @@ public class UIManager : MonoBehaviour
             if (bot != null) return bot;
         }
 
-        int? portraitId = player?.PortraitId ?? roomPlayer?.portraitId;
-        if (portraitId.HasValue) return PortraitLibrary.For(portraitId, ColorIndexOf(playerId));
-
-        return playerId == LocalPlayerId ? PortraitLibrary.Selected : PortraitLibrary.Default(ColorIndexOf(playerId));
+        // 사람은 꾸민 캐릭터 (v1.4.2 5번). 정보가 없으면 내 것은 내가 고른 모습, 다른 사람은 자리의 기본 모습
+        Loadout look = player?.Loadout ?? roomPlayer?.loadout ?? (playerId == LocalPlayerId ? PhotonConnection.Instance.Cosmetics.Chosen : null);
+        return CharacterPortrait.For(look, ColorIndexOf(playerId));
     }
 
     private readonly Dictionary<int, Sprite> tileImages = new Dictionary<int, Sprite>();
