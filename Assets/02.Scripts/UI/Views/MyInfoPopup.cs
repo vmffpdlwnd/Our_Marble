@@ -55,6 +55,8 @@ public class MyInfoPopup : MonoBehaviour
     private Button logoutButton;
     private bool logoutConfirmed;
 
+    private RectTransform closeButton;
+
     // 꾸미기 탭 (v1.4.2 5번)
     private CosmeticPanel cosmeticPanel;
 
@@ -101,6 +103,12 @@ public class MyInfoPopup : MonoBehaviour
     }
 
     public static bool IsOpen => instance != null && instance.gameObject.activeSelf;
+
+    // 따라 하기 안내가 가리키는 곳 (v1.4.2 6번). 창이 없으면 null
+    public static RectTransform CosmeticTabButton => instance != null ? (RectTransform)instance.tabButtons[CosmeticTab].transform : null;
+    public static RectTransform CosmeticArea => instance != null ? (RectTransform)instance.panels[CosmeticTab].transform : null;
+    public static RectTransform CloseButton => instance != null ? instance.closeButton : null;
+    public static bool CosmeticTabOpen => IsOpen && instance.selected == CosmeticTab;
 
     private static void Create()
     {
@@ -193,6 +201,7 @@ public class MyInfoPopup : MonoBehaviour
         closeRect.sizeDelta = new Vector2(240f, 64f);
         closeRect.anchoredPosition = new Vector2(0f, 28f);
         close.onClick.AddListener(Close);
+        closeButton = closeRect;
     }
 
     private void BuildTabs(RectTransform window)

@@ -544,12 +544,13 @@ public class LobbyManager : MonoBehaviour
         PollConnection();
         PollUpdateNotice();
         PollEmailNotice();
-        PollFirstRulesGuide();
+        PollGuide();
         PollNotice();
         PollRecord();
         PollResultHold();
 
         if (!Input.GetKeyDown(KeyCode.Escape) || Busy) return;
+        if (GuideOverlay.IsOpen) return; // 따라 하기 안내 중에는 안내하는 버튼으로만 닫는다 (v1.4.2 6번)
         if (settingsView.IsOpen) return; // 설정 창은 닫기 버튼으로만 닫는다
         if (roomSetup != null && roomSetup.IsOpen) return; // 방 안에서는 X 버튼으로만 나간다
         if (joinByCode != null && joinByCode.IsOpen) joinByCode.Close();
@@ -919,34 +920,13 @@ public class LobbyManager : MonoBehaviour
 
     // 이메일과 전적을 서버에서 받는 때가 정해져 있지 않아서 매 프레임 본다.
     // 로비 목록에서 다른 창 없이 온라인일 때만 띄운다 (대기방에서 띄우면 가입하러 가다가 방을 나가게 된다)
-    // 새로 시작한 사람이 처음 로비에 들어오면 규칙 안내를 한 번 연다 (v1.4.1 9번). 타이틀이 처음 닉네임을 정할 때 표시를 남긴다.
-    // 로비 목록에서 다른 창 없이 쓸 수 있을 때만 연다 (대기방이나 다른 창 위에 겹치지 않게)
-    // 표시는 로비에 오기 전에 타이틀이 남기므로, 로비에 들어온 뒤 한 번만 읽고 그 값을 쓴다
-    private bool? rulesGuidePending;
-
-    private void PollFirstRulesGuide()
-    {
-        rulesGuidePending ??= PlayerPrefs.GetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 0) == 1;
-        if (rulesGuidePending != true) return;
-        if (!IsUsable || inRoom || Busy) return;
-        if (settingsView.IsOpen || createPopup.IsOpen) return;
-        if (roomSetup != null && roomSetup.IsOpen) return;
-        if (joinByCode != null && joinByCode.IsOpen) return;
-        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen) return;
-
-        rulesGuidePending = false;
-        PlayerPrefs.DeleteKey(RulesGuidePopup.OpenOnFirstLobbyKey);
-        PlayerPrefs.Save();
-        RulesGuidePopup.Show(refreshButton != null ? refreshButton.image : null, nicknameText);
-    }
-
     private void PollEmailNotice()
     {
         if (emailNoticeShown || connectionText == null || connection != ConnectionState.Connected || inRoom || Busy) return;
         if (settingsView.IsOpen || createPopup.IsOpen) return;
         if (roomSetup != null && roomSetup.IsOpen) return;
         if (joinByCode != null && joinByCode.IsOpen) return;
-        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen || RulesGuidePopup.IsOpen) return; // 다른 창이 열려 있으면 기다린다 (v1.4.1 9번)
+        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen || RulesGuidePopup.IsOpen || GuideOverlay.IsOpen) return; // 다른 창이 열려 있으면 기다린다 (v1.4.1 9번)
 
         PhotonConnection photon = PhotonConnection.Instance;
         if (photon == null) return;
@@ -957,6 +937,49 @@ public class LobbyManager : MonoBehaviour
         emailNoticeShown = true;
         EmailNoticeRules.MarkShown();
         EmailNoticePopup.Show(refreshButton != null ? refreshButton.image : null, connectionText, GoToEmailSignup);
+    }
+
+    // ───────────── 따라 하기 안내 (v1.4.2 6번) ─────────────
+
+    // 새로 시작한 사람이 처음 로비에 들어오면 한 번 안내한다. 규칙 안내 창의 "따라 하며 배우기"를 눌러도 나온다. (GuideProgress)
+    // 로비 목록에서 다른 창 없이 쓸 수 있을 때만 시작한다 (대기방이나 다른 창 위에 겹치지 않게)
+    private void PollGuide()
+    {
+        if (!GuideProgress.LobbyPending || GuideOverlay.IsOpen) return;
+        if (!IsUsable || inRoom || Busy) return;
+        if (settingsView.IsOpen || createPopup.IsOpen) return;
+        if (roomSetup == null || roomSetup.IsOpen) return;
+        if (joinByCode != null && joinByCode.IsOpen) return;
+        if (MyInfoPopup.IsOpen || PlayerInfoPopup.IsOpen || RulesGuidePopup.IsOpen) return;
+
+        GuideProgress.LobbyStarted();
+        GuideOverlay.Run(LobbyGuideSteps(), "건너뛰기", null, refreshButton != null ? refreshButton.image : null, nicknameText);
+    }
+
+    // 로비를 둘러보고, 방을 만들어 봇과 첫 판을 시작하는 데까지. 게임 화면의 안내는 GameGuide가 이어서 한다
+    private List<GuideStep> LobbyGuideSteps()
+    {
+        var steps = new List<GuideStep> { GuideStep.Say("우리의 주사위 여행에 온 걸 환영해요!\n처음이니까 잠깐 같이 둘러볼까요?") };
+        if (profilePortraitButton != null)
+        {
+            steps.Add(GuideStep.Press("여기가 내 프로필이에요. 눌러 보세요.", () => (RectTransform)profilePortraitButton.transform, () => MyInfoPopup.IsOpen));
+            steps.Add(GuideStep.Press("꾸미기를 누르면 내 캐릭터를 바꿀 수 있어요.", () => MyInfoPopup.CosmeticTabButton, () => MyInfoPopup.CosmeticTabOpen));
+            steps.Add(GuideStep.Try("마음에 드는 모습을 골라 보세요. 다 골랐으면 다음을 눌러요.", () => MyInfoPopup.CosmeticArea));
+            steps.Add(GuideStep.Press("닫기를 눌러 로비로 돌아가요.", () => MyInfoPopup.CloseButton, () => !MyInfoPopup.IsOpen));
+        }
+        steps.Add(GuideStep.Say("여기는 설정이에요. 자세한 규칙은 설정의 규칙 안내에서 언제든 볼 수 있어요.", () => (RectTransform)settingsButton.transform));
+        steps.Add(GuideStep.Say("다른 사람이 만든 방은 여기에 나와요. 방을 골라 들어가면 같이 할 수 있어요.", () => (RectTransform)listGroup.transform));
+        steps.Add(GuideStep.Press("첫 판은 방을 만들어서 봇과 해 봐요. 방 만들기를 눌러 주세요.", () => (RectTransform)createRoomButton.transform, () => createPopup.IsOpen));
+
+        // 방이 만들어질 때까지는 아무것도 보이지 않고 기다린다
+        GuideStep make = GuideStep.Press("맵과 인원을 고를 수 있어요. 그대로 두고 아래의 방 만들기를 눌러도 돼요.", () => createPopup.Window as RectTransform, () => roomSetup.IsOpen);
+        make.WaitSeconds = 15f;
+        steps.Add(make);
+
+        steps.Add(GuideStep.Press("봇을 넣어 볼까요? 오른쪽 화살표를 눌러 주세요.", () => roomSetup.BotAddButton, () => roomSetup.DraftBots > 0));
+        steps.Add(GuideStep.Press("바꾼 설정은 적용을 눌러야 방에 들어가요.", () => roomSetup.ApplyButton, () => !roomSetup.HasUnapplied));
+        steps.Add(GuideStep.Press("땅을 사서 통행료를 받고, 끝까지 살아남거나 총자산이 가장 많으면 이겨요.\n이제 시작을 눌러 볼까요?", () => roomSetup.StartButton, () => !roomSetup.IsOpen));
+        return steps;
     }
 
     // 가입 카드는 타이틀 화면에만 있다
