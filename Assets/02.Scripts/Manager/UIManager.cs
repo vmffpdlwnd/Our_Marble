@@ -115,7 +115,38 @@ public class UIManager : MonoBehaviour
             topBar.SetBankruptButton(RequestBankruptcy);
             topBar.SetAfkButton(ToggleAfk);
         }
+
+        AddGameGuide();
     }
+
+    // 첫 게임의 따라 하기 안내 (v1.4.2 6번). 창이 처음 열릴 때 한 번씩 알려 준다. 순서가 저장되는 번호라 바꾸지 않고 뒤에 더한다
+    private void AddGameGuide()
+    {
+        if (diceRoll == null) return;
+        Transform roll = diceRoll.transform.Find("DiceRollPanel/RollButton");
+        var guide = gameObject.AddComponent<GameGuide>();
+        guide.Init(() => (settings != null && settings.IsOpen) || (exitConfirm != null && exitConfirm.IsOpen) || RulesGuidePopup.IsOpen || PlayerInfoPopup.IsOpen,
+            roll != null ? roll.GetComponent<Image>() : null, roll != null ? roll.GetComponentInChildren<TMPro.TMP_Text>(true) : null);
+
+        Func<RectTransform> dice = () => diceRoll.transform.Find("DiceRollPanel") as RectTransform;
+        guide.Add("내 차례예요! 버튼을 꾹 눌렀다 떼면 주사위를 굴려요.\n더블이 나오면 한 번 더 굴려요.", () => diceRoll.IsOpen && diceRoll.CanRoll && diceRoll.IslandTurnsRemaining == 0, dice);
+        guide.Add("지금은 영업정지예요.\n더블이 나오면 바로 풀려나요.", () => diceRoll.IsOpen && diceRoll.CanRoll && diceRoll.IslandTurnsRemaining > 0, dice);
+        AddWindowHint(guide, purchase, "주인 없는 땅이에요. 사 두면 여기에 도착한 사람에게 통행료를 받아요.", () => !buildWindow);
+        AddWindowHint(guide, purchase, "내 땅에 다시 왔어요. 건물을 지으면 통행료가 올라가요.", () => buildWindow);
+        AddWindowHint(guide, takeover, "통행료를 내고도 돈이 넉넉해요. 이 땅을 인수하면 내 땅이 돼요.");
+        AddWindowHint(guide, cardDraw, "황금열쇠 카드예요. 바로 쓰이는 카드도 있고, 들고 있다가 필요할 때 쓰는 카드도 있어요.", () => cardDraw.CanConfirm);
+        AddWindowHint(guide, islandEscape, "탈출할 수 있는 카드가 있어요. 카드를 쓰거나, 아껴 두고 더블을 노려 보세요.");
+        AddWindowHint(guide, sell, "통행료가 모자라요. 보드에서 팔 땅을 고르거나 자동 선택을 누른 다음, 매각 완료를 눌러요.", onBoard: true);
+        AddWindowHint(guide, destinationSelect, "보드에서 칸을 하나 고르고, 창의 완료 버튼을 눌러요.", onBoard: true);
+    }
+
+    private static void AddWindowHint(GameGuide guide, UIView view, string text, Func<bool> when = null, bool onBoard = false)
+    {
+        // 창이 연결돼 있지 않아도 번호가 밀리지 않게 자리는 둔다
+        guide.Add(text, () => view != null && view.IsOpen && (when == null || when()), () => view.transform.Find(view.PanelPath) as RectTransform, onBoard);
+    }
+
+    private bool buildWindow; // 땅 창을 건설로 열었는지 (구매와 건설이 같은 창을 쓴다)
 
     /// <summary>
     /// 상단바의 방 이름과 인원수를 맞춘다. 로비에서 들어왔으면 그 방 정보(LobbyManager.CurrentRoom)를,
@@ -472,6 +503,7 @@ public class UIManager : MonoBehaviour
     {
         if (purchase == null) return;
 
+        buildWindow = false;
         int id = (int)propertyId;
         PropertyData data = PropertyManager.Instance.GetData(id);
         PlayerState player = GetPlayer(playerId);
@@ -534,6 +566,7 @@ public class UIManager : MonoBehaviour
     {
         if (purchase == null) return;
 
+        buildWindow = true;
         PropertyState state = GetProperty(propertyId);
         PropertyData data = PropertyManager.Instance.GetData(propertyId);
         PlayerState player = GetPlayer(playerId);

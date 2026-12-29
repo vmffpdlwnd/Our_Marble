@@ -155,8 +155,8 @@ public class TitleManager : MonoBehaviour
         }
 
         starting = true;
-        // 처음 닉네임을 정한 사람(새로 시작한 사람)이면 로비에 처음 들어갈 때 규칙 안내를 연다 (v1.4.1 9번)
-        if (string.IsNullOrEmpty(CleanNickname(PlayerPrefs.GetString(SavedNicknameKey, "")))) PlayerPrefs.SetInt(RulesGuidePopup.OpenOnFirstLobbyKey, 1);
+        // 처음 닉네임을 정한 사람(새로 시작한 사람)이면 로비와 첫 게임에서 따라 하기 안내를 보여 준다 (v1.4.2 6번)
+        if (string.IsNullOrEmpty(CleanNickname(PlayerPrefs.GetString(SavedNicknameKey, "")))) GuideProgress.Restart();
         PlayerPrefs.SetString(SavedNicknameKey, nickname);
         LocalPlayer.Set(LocalHostPlayerId, nickname);
 

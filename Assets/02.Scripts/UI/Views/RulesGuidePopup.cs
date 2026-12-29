@@ -19,9 +19,6 @@ public class RulesGuidePopup : MonoBehaviour
 
     private static RulesGuidePopup instance;
 
-    /// <summary>새로 시작한 사람이 처음 로비에 들어오면 이 창을 한 번 연다 (v1.4.1 9번). 타이틀이 켜고 로비가 열면서 지운다</summary>
-    public const string OpenOnFirstLobbyKey = "RulesGuide.OpenOnFirstLobby";
-
     public static bool IsOpen => instance != null && instance.gameObject.activeSelf;
 
     private RectTransform content;
@@ -91,8 +88,25 @@ public class RulesGuidePopup : MonoBehaviour
         closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 0f);
         closeRect.pivot = new Vector2(0.5f, 0f);
         closeRect.sizeDelta = new Vector2(240f, 64f);
-        closeRect.anchoredPosition = new Vector2(0f, 28f);
+        closeRect.anchoredPosition = new Vector2(158f, 28f);
         close.onClick.AddListener(Close);
+
+        // 따라 하기 안내를 처음부터 다시 (v1.4.2 6번)
+        Button learn = ReportPopup.CreateButton(window, "LearnButton", "따라 하며 배우기", UIPalette.Neutral, UIPalette.Ink, 26f);
+        var learnRect = (RectTransform)learn.transform;
+        learnRect.anchorMin = learnRect.anchorMax = learnRect.pivot = new Vector2(0.5f, 0f);
+        learnRect.sizeDelta = new Vector2(300f, 64f);
+        learnRect.anchoredPosition = new Vector2(-128f, 28f);
+        learn.onClick.AddListener(RestartGuide);
+    }
+
+    // 로비면 바로 시작하고, 타이틀이면 로비에 들어갈 때, 게임이면 다음 창부터 나온다. 이 창은 설정창에서 열리므로 설정창도 닫는다
+    private void RestartGuide()
+    {
+        GuideProgress.Restart();
+        Close();
+        var settings = FindFirstObjectByType<SettingsView>();
+        if (settings != null) settings.Close();
     }
 
     private void BuildTabs(RectTransform window)
