@@ -62,7 +62,7 @@ public static class SignupRules
     public const string ExistingMailFailedMessage = "이미 있는 이메일이에요. 메일을 보내지 못했으니 메일 다시 보내기를 눌러 주세요";
 
     public const string LoginHint = "처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 이메일은 나중에 '내 계정'에서 바꿀 수 있지만 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.";
-    public const string PendingHint = "메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목은 Our Marble account recovery예요. 안 보이면 스팸함을 확인해 주세요.";
+    public const string PendingHint = "메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목에 account recovery라고 적혀 있어요. 안 보이면 스팸함을 확인해 주세요.";
 
     public const string LoginLabel = "로그인";
     public const string SignupLabel = "이메일 인증";

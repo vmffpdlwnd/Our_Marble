@@ -26,10 +26,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     // 이 값이 다른 빌드끼리는 서로의 방이 보이지 않는다. 통신 방식이 바뀌어 호환되지 않으면 올린다.
     // (옛 빌드의 방이 보이지 않게 해서, 응답 없는 옛 방에 들어가 헤매는 일을 막는다)
     // 6: v1.3.3 접속 규칙. 옛 빌드는 한 기기 로그인을 지키지 않아서 같은 방에 섞이지 않게 올렸다. (v1.3.3 작업 중에는 다시 올리지 않는다)
-    public const string NetworkVersion = "6";
+    // 7: v1.4.2. 고른 꾸미기를 방 사람들에게 보낸다
+    public const string NetworkVersion = "7";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.8";
+    public const string CodeRevision = "11-3.9";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
