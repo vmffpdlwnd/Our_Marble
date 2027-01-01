@@ -31,7 +31,7 @@ using Debug = UnityEngine.Debug;
 public static class DeployTasks
 {
     // itch.io 프로젝트와 채널. butler는 폴더를 그대로 올리므로 zip은 만들지 않는다.
-    public const string ItchGame = "vmffpdlwnd35/our-marble";
+    public const string ItchGame = "vmffpdlwnd35/our-dice-trip";
     public const string WebChannel = "html5";
     public const string WindowsChannel = "windows";
 
