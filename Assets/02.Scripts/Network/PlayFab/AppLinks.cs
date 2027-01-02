@@ -8,12 +8,12 @@ using UnityEngine;
 ///
 /// 업데이트를 받을 주소는 빌드에 넣지 않고 PlayFab Title Data의 UpdateLinks 키에서 읽는다.
 /// 옛 빌드는 다시 올리지 않고 주소만 바꿔서 다른 곳(스토어)으로 안내할 수 있어야 하기 때문이다.
-///   예: { "url": "https://vmffpdlwnd35.itch.io/our-marble" }
+///   예: { "url": "https://vmffpdlwnd35.itch.io/our-dice-trip" }
 /// </summary>
 public static class AppLinks
 {
     /// <summary>문의, 이의 제기, 버그 제보를 받는 itch.io 게시판</summary>
-    public const string BoardUrl = "https://vmffpdlwnd35.itch.io/our-marble/community";
+    public const string BoardUrl = "https://vmffpdlwnd35.itch.io/our-dice-trip/community";
 
     /// <summary>PlayFab Title Data의 키</summary>
     public const string TitleDataKey = "UpdateLinks";

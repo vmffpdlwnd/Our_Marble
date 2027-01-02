@@ -5,7 +5,7 @@
 > [Our-Marble/our-marble-client](https://github.com/Our-Marble/our-marble-client)를 포크한 프로젝트입니다.
 > 원본의 화면·연출·규칙을 바탕으로, **별도 서버 없이 방장이 게임 규칙을 돌리는 멀티플레이**(Photon Fusion Shared 모드)로 개조했습니다. 계정과 전적은 PlayFab을 씁니다.
 
-**[지금 플레이하기 (itch.io)](https://vmffpdlwnd35.itch.io/our-marble)** · 브라우저에서 바로 실행되고, Windows(.exe)용도 내려받을 수 있습니다.
+**[지금 플레이하기 (itch.io)](https://vmffpdlwnd35.itch.io/our-dice-trip)** · 브라우저에서 바로 실행되고, Windows(.exe)용도 내려받을 수 있습니다.
 
 ## 소개
 
@@ -100,7 +100,7 @@ Unity 6 (6000.3), C#, URP 2D, uGUI, TextMesh Pro, DOTween, Newtonsoft.Json
 
 ## 빌드와 배포 (웹, Windows)
 
-배포는 에디터의 **배포 창(`Tools > 배포`)**으로 합니다. 버튼 하나로 웹(WebGL)과 Windows를 차례로 빌드하고, itch.io 공식 업로드 도구 **butler**로 두 채널(`vmffpdlwnd35/our-marble:html5`, `vmffpdlwnd35/our-marble:windows`)에 올립니다. zip은 만들지 않습니다.
+배포는 에디터의 **배포 창(`Tools > 배포`)**으로 합니다. 버튼 하나로 웹(WebGL)과 Windows를 차례로 빌드하고, itch.io 공식 업로드 도구 **butler**로 두 채널(`vmffpdlwnd35/our-dice-trip:html5`, `vmffpdlwnd35/our-dice-trip:windows`)에 올립니다. zip은 만들지 않습니다.
 
 **처음 한 번 PC마다**
 
