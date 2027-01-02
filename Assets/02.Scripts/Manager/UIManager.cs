@@ -225,6 +225,16 @@ public class UIManager : MonoBehaviour
     #endregion
 
     #region 나가기 · 파산 신청 · 돈 변화 구독
+    /// <summary>
+    /// 게임 화면에서 안드로이드의 뒤로 가기를 눌렀을 때. 앱을 바로 끄지 않고 나가기 버튼처럼 확인 창을 띄운다.
+    /// 확인 창이 이미 떠 있으면(나가기, 파산 신청, 카드 사용 질문) 고르는 중이라 아무것도 하지 않는다.
+    /// </summary>
+    public void OnBackPressed()
+    {
+        if (exitConfirm != null && exitConfirm.IsOpen) return;
+        RequestExit();
+    }
+
     // 나가기 버튼: 로비로 돌아갈지 묻고, 확인하면 방과 연결을 정리한 뒤 돌아간다. (SceneFlow.LeaveGameToLobby)
     // 게임 중이고 파산하지 않았으면 이어하기로 돌아올 수 있다. 파산한 사람은 다시 들어올 수 없어서 그 점을 알린다.
     private void RequestExit()

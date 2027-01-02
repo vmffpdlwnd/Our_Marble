@@ -549,15 +549,18 @@ public class LobbyManager : MonoBehaviour
         PollRecord();
         PollResultHold();
 
-        if (!Input.GetKeyDown(KeyCode.Escape) || Busy) return;
+        // Esc 키와 안드로이드의 뒤로 가기. 앞에서 AndroidBack이 이미 창을 닫았으면 Pressed가 false다
+        if (!AndroidBack.Pressed || Busy) return;
         if (GuideOverlay.IsOpen) return; // 따라 하기 안내 중에는 안내하는 버튼으로만 닫는다 (v1.4.2 6번)
         if (settingsView.IsOpen) return; // 설정 창은 닫기 버튼으로만 닫는다
-        if (roomSetup != null && roomSetup.IsOpen) return; // 방 안에서는 X 버튼으로만 나간다
+        if (roomSetup != null && roomSetup.IsOpen) { AndroidBack.Use(); return; } // 방 안에서는 X 버튼으로만 나간다 (뒤로 가기로 앱이 꺼지지도 않게)
         if (joinByCode != null && joinByCode.IsOpen) joinByCode.Close();
         else if (PlayerInfoPopup.IsOpen) PlayerInfoPopup.Hide(); // 플레이어 정보 창 (v1.4.1 9번)
         else if (MyInfoPopup.IsOpen) MyInfoPopup.Hide(); // 내 정보 창 (v1.4.1 9번)
         else if (createPopup.IsOpen) createPopup.Close();
         else if (selectedId != null) Deselect();
+        else return; // 닫을 것이 없으면 안드로이드에서는 AndroidBack이 앱 종료를 묻는다
+        AndroidBack.Use();
     }
     #endregion
 

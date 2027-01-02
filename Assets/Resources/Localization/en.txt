@@ -929,3 +929,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 탈출할 수 있는 카드가 있어요. 카드를 쓰거나, 아껴 두고 더블을 노려 보세요.	You have a card that gets you out. Use it, or save it and try for doubles.
 통행료가 모자라요. 보드에서 팔 땅을 고르거나 자동 선택을 누른 다음, 매각 완료를 눌러요.	You can't cover the toll. Pick land to sell on the board or tap Auto select, then tap Confirm sale.
 보드에서 칸을 하나 고르고, 창의 완료 버튼을 눌러요.	Pick a tile on the board, then tap the confirm button.
+
+# ── 안드로이드 (v1.4.3) ──
+한 번 더 누르면 종료돼요	Press back again to exit

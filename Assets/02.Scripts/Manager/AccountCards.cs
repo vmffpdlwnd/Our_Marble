@@ -151,7 +151,11 @@ public class AccountCards : MonoBehaviour
 
     private void Update()
     {
-        if (loginCard != null && loginCard.gameObject.activeSelf && Input.GetKeyDown(KeyCode.Escape)) CloseLoginCard();
+        if (loginCard != null && loginCard.gameObject.activeSelf && AndroidBack.Pressed)
+        {
+            CloseLoginCard();
+            AndroidBack.Use(); // 같은 누름으로 앱 종료를 묻지 않게
+        }
     }
 
     /// <summary>
