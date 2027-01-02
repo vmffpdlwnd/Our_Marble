@@ -17,6 +17,10 @@ public class BoardManager : Singleton<BoardManager>
     [Tooltip("기본 보드 말고 고를 수 있는 보드. 방의 mapId와 BoardData의 mapId가 같은 것을 쓴다. (2맵 FranchiseBoardInfo)")]
     [SerializeField] private BoardData[] otherBoards;
 
+    [Header("맵별 배경")]
+    [Tooltip("게임 씬의 Background. 맵에 맞는 그림으로 바꾼다. 비워 두면 씬의 그림을 그대로 쓴다")]
+    [SerializeField] private SpriteRenderer background;
+
     private BoardData boardData; // 이번 게임에 고른 보드. 처음 쓸 때 SelectBoard로 정한다
 
     public BoardController BoardController => boardController;
@@ -26,6 +30,10 @@ public class BoardManager : Singleton<BoardManager>
     public int TileCount => BoardData != null ? BoardData.Tiles.Count : 0;
     
     private Dictionary<int, TileData> tilesByIndex;
+
+    // 매 프레임 보는 칸만 따로 모아 둔다. 칸 종류는 게임 중에 바뀌지 않는다 (RebuildLookup에서 채운다)
+    private readonly List<TileData> propertyTiles = new List<TileData>();
+    private readonly List<TileData> charityTiles = new List<TileData>();
 
     private void OnEnable() => GameManager.OnPlayerArrived += HandlePlayerArrived;
     private void OnDisable() => GameManager.OnPlayerArrived -= HandlePlayerArrived;
@@ -47,13 +55,23 @@ public class BoardManager : Singleton<BoardManager>
         GameState state = GameManager.Instance != null ? GameManager.Instance.gameState : null;
         if (state == null || state.PropertyStates == null) return;
 
-        foreach (var pair in tilesByIndex)
+        // 매 프레임 도는 곳이라 List.Find에 람다를 넘기지 않는다. (땅마다 람다가 새로 만들어져 쓰레기가 쌓이고, 웹에서는 그것을 치울 때 화면이 끊긴다)
+        for (int i = 0; i < propertyTiles.Count; i++)
         {
-            if (pair.Value == null || pair.Value.Type != TileType.PROPERTY) continue;
-            PropertyState property = state.PropertyStates.Find(p => p.PropertyId == pair.Value.PropertyId);
+            TileData tile = propertyTiles[i];
+            PropertyState property = FindProperty(state.PropertyStates, tile.PropertyId);
             bool marked = property != null && property.OwnerId.HasValue && property.TollDoubleOwnerId == property.OwnerId;
-            boardController.SetTollDoubleMark(pair.Key, marked);
+            boardController.SetTollDoubleMark(tile.Index, marked);
         }
+    }
+
+    private static PropertyState FindProperty(List<PropertyState> properties, int propertyId)
+    {
+        for (int i = 0; i < properties.Count; i++)
+        {
+            if (properties[i].PropertyId == propertyId) return properties[i];
+        }
+        return null;
     }
 
     /// <summary>
@@ -67,11 +85,8 @@ public class BoardManager : Singleton<BoardManager>
         GameState state = GameManager.Instance != null ? GameManager.Instance.gameState : null;
         if (state == null) return;
 
-        foreach (var pair in tilesByIndex)
-        {
-            if (pair.Value == null || pair.Value.Type != TileType.CHARITY) continue;
-            boardController.SetCharityAmount(pair.Key, state.WelfareFund);
-        }
+        for (int i = 0; i < charityTiles.Count; i++)
+            boardController.SetCharityAmount(charityTiles[i].Index, state.WelfareFund);
     }
 
     private void HandlePlayerArrived(long playerId, int tileIndex)
@@ -135,6 +150,14 @@ public class BoardManager : Singleton<BoardManager>
     private void Start()
     {
         boardController.InitializeBoardTiles();
+        ApplyBackground();
+    }
+
+    /// <summary>맵에 맞는 배경 그림(BoardData)을 넣는다. (v1.4.2 2번) 색과 크기(Tiled)는 씬의 값을 그대로 쓴다.</summary>
+    private void ApplyBackground()
+    {
+        if (background == null || BoardData == null || BoardData.Background == null) return;
+        background.sprite = BoardData.Background;
     }
 
     /// <summary>
@@ -163,6 +186,8 @@ public class BoardManager : Singleton<BoardManager>
     private void RebuildLookup()
     {
         tilesByIndex = new Dictionary<int, TileData>();
+        propertyTiles.Clear();
+        charityTiles.Clear();
         BoardData boardData = BoardData;
 
         if (boardData == null)
@@ -188,7 +213,11 @@ public class BoardManager : Singleton<BoardManager>
             if (!tilesByIndex.TryAdd(data.Index, data))
             {
                 Debug.LogWarning($"[BoardManager] mapId: {boardData.MapId} BoardData.Tiles 에서 TileData.index 중복: {data.Index})", this);
+                continue;
             }
+
+            if (data.Type == TileType.PROPERTY) propertyTiles.Add(data);
+            else if (data.Type == TileType.CHARITY) charityTiles.Add(data);
         }
     }
     

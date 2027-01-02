@@ -113,7 +113,9 @@ public class DeployWindow : EditorWindow
         Row("Development Build", !EditorUserBuildSettings.development, "꺼짐", "켜짐 (빌드할 때 물어봐요)");
         // Unity 6은 Development Build 값이 플랫폼마다 따로다. 여기 보이는 것은 지금 플랫폼의 값이고, 빌드할 때 정한 값을 모든 대상에 쓴다.
         Row("Name Files As Hashes", PlayerSettings.WebGL.nameFilesAsHashes, "켜짐", "꺼짐 (웹 빌드할 때 켜요)");
-        Row("웹 압축", PlayerSettings.WebGL.compressionFormat == WebGLCompressionFormat.Disabled, "Disabled", "켜짐 (웹 빌드할 때 꺼요)");
+        Row("웹 압축", PlayerSettings.WebGL.compressionFormat == WebGLCompressionFormat.Brotli, "Brotli", "Brotli가 아님 (웹 빌드할 때 바꿔요)");
+        Row("웹 코드 크기", PlayerSettings.GetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL) == UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize,
+            "용량 우선", "속도 우선 (웹 빌드할 때 바꿔요)");
         Row("켜진 씬", DeployTasks.EnabledScenes().Length > 0, DeployTasks.EnabledScenes().Length + "개", "없음 (빌드하지 않아요)");
     }
 

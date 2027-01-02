@@ -26,10 +26,11 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     // 이 값이 다른 빌드끼리는 서로의 방이 보이지 않는다. 통신 방식이 바뀌어 호환되지 않으면 올린다.
     // (옛 빌드의 방이 보이지 않게 해서, 응답 없는 옛 방에 들어가 헤매는 일을 막는다)
     // 6: v1.3.3 접속 규칙. 옛 빌드는 한 기기 로그인을 지키지 않아서 같은 방에 섞이지 않게 올렸다. (v1.3.3 작업 중에는 다시 올리지 않는다)
-    public const string NetworkVersion = "6";
+    // 7: v1.4.2. 고른 꾸미기를 방 사람들에게 보낸다
+    public const string NetworkVersion = "7";
 
     // 화면(F2 창)에 보이는 코드 버전. 두 PC가 같은 파일로 빌드됐는지 확인하는 용도다. 이 파일들을 고칠 때마다 올린다.
-    public const string CodeRevision = "11-3.8";
+    public const string CodeRevision = "11-3.9";
 
     // 한 방에 들어올 수 있는 사람(봇 제외)의 한계. NetworkProjectConfig의 Player Count와 같게 둔다.
     public const int MaxHumansLimit = 4;
@@ -122,8 +123,14 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     /// <summary>업적 진행도를 계정(PlayFab 플레이어 데이터)에 저장하고 불러오는 쪽 (v1.4.1 8번). 게임 결과 창이 한 판을 알린다</summary>
     public AchievementService Achievements { get; private set; }
 
-    /// <summary>친구와 차단 목록 (v1.4.1 9번). 지금은 이 기기에 계정별로 임시 저장한다. v1.4.2에서 PlayFab으로 옮긴다</summary>
+    /// <summary>친구와 차단 목록 (v1.4.1 9번). 계정(PlayFab 플레이어 데이터)에 저장하고, 이 기기에도 남겨 둔다 (v1.4.2 3번)</summary>
     public FriendService Friends { get; private set; }
+
+    /// <summary>풀네임이나 계정 번호로 사람을 찾고, 정확한 풀네임을 묻는 쪽 (v1.4.2 3번)</summary>
+    public FriendRemote People { get; private set; }
+
+    /// <summary>내가 고른 꾸미기 (v1.4.2 5번). 계정(PlayFab 플레이어 데이터)에 저장하고, 이 기기에도 남겨 둔다</summary>
+    public CosmeticService Cosmetics { get; private set; }
 
     /// <summary>로비에 연결한 뒤 방 목록을 한 번이라도 받았는지. (목록에 방이 없는 것과 아직 목록을 못 받은 것을 구분한다)</summary>
     public bool SessionsReceived { get; private set; }
@@ -164,9 +171,12 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         Playing = new PlayingRoom(Identity, Add);
         Achievements = new AchievementService(Identity, Add);
         Achievements.Unlocked += AchievementToast.Show; // 달성하면 토스트 (v1.4.1 8번)
-        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore()); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        People = new FriendRemote(Identity);
+        Friends = new FriendService(() => Identity.PlayFabId, new PrefsFriendStore(), People, Add); // 계정이 바뀌면 그 계정의 목록을 알아서 다시 읽는다
+        Cosmetics = new CosmeticService(() => Identity.PlayFabId, new PrefsFriendStore(), new CosmeticService.PlayFabRemote(Identity), Add);
         ChatService.HideRule = message => Friends.IsBlocked(message.AccountId); // 차단한 사람의 채팅은 숨긴다 (v1.4.1 9-2)
         Friends.Changed += ChatService.RefreshHidden;
+        Identity.SaveBeforeMove = async () => await Friends.SaveNowAsync() && await Achievements.SaveNowAsync() && await Cosmetics.SaveNowAsync(); // 이메일을 바꾸기 전에 아직 못 쓴 것을 쓴다
 
         // 다른 계정으로 바뀌면(이메일로 로그인 등) 이전 계정의 닉네임과 전적을 비우고, 이전 계정으로 맺은 Photon 연결을 끊는다.
         // 다음 접속 때 새 계정의 PlayFab 인증으로 다시 연결한다. 새 계정에는 이 기기를 다시 기록해야 해서 새 로그인으로 본다.
@@ -176,6 +186,8 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
             Device.NewLogin();
             Playing.NewLogin();
             Achievements.NewLogin(); // 이전 계정의 진행도가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
+            Friends.NewLogin();
+            Cosmetics.NewLogin();
             Sanction = SanctionState.None; // 이전 계정의 제재가 남지 않게. 다음 로비 연결 때 새 계정의 값을 읽는다
             _ = Disconnect();
         };
@@ -336,6 +348,12 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
 
         // 업적 진행도(v1.4.1 8번)를 계정에서 읽는다. 읽지 못해도 접속은 계속한다. (게임 결과 창이 뜰 때 한 번 더 읽어 본다)
         await Achievements.LoadAsync();
+
+        // 친구와 차단 목록(v1.4.2 3번)을 계정에서 읽는다. 다 읽기 전에는 이 기기에 남겨 둔 목록을 쓰므로 기다리지 않는다
+        _ = Friends.LoadAsync();
+
+        // 고른 꾸미기(v1.4.2 5번)도 같은 방식이다
+        _ = Cosmetics.LoadAsync();
 
         // Photon은 PlayFab 인증을 요구한다. PlayFab에서 Photon용 토큰을 받아 오고, 못 받으면 연결하지 않는다.
         // (연결하지 못하면 로비 쪽이 혼자 하기로 전환한다)
@@ -596,7 +614,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
         GameLiveRules.Apply(Live);
         Add(json.Length == 0
             ? "게임 안 업데이트 값 없음 (기본값)"
-            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종)");
+            : $"게임 안 업데이트 값 적용 (공지 {Live.NoticeId}, 점수 {Live.Balance.Count}개, 봇 성향 {Live.Bot.Count}종, 음성 {(Live.VoiceOff ? "꺼짐" : "켜짐")})");
     }
 
     /// <summary>
@@ -935,7 +953,7 @@ public class PhotonConnection : Singleton<PhotonConnection>, INetworkRunnerCallb
     public void OnUserSimulationMessage(NetworkRunner r, SimulationMessagePtr message) { }
 #pragma warning restore CS0618
 
-    // 친구와 차단 목록의 임시 저장소 (v1.4.1 9번). v1.4.2에서 PlayFab 저장으로 바꾼다
+    // 친구와 차단 목록을 이 기기에 남겨 두는 곳 (v1.4.1 9번). 계정에서 읽기 전과 연결이 없을 때 쓴다
     private sealed class PrefsFriendStore : FriendService.IStore
     {
         public string Load(string key) => PlayerPrefs.GetString(key, "");

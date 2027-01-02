@@ -19,9 +19,6 @@ public class RulesGuidePopup : MonoBehaviour
 
     private static RulesGuidePopup instance;
 
-    /// <summary>새로 시작한 사람이 처음 로비에 들어오면 이 창을 한 번 연다 (v1.4.1 9번). 타이틀이 켜고 로비가 열면서 지운다</summary>
-    public const string OpenOnFirstLobbyKey = "RulesGuide.OpenOnFirstLobby";
-
     public static bool IsOpen => instance != null && instance.gameObject.activeSelf;
 
     private RectTransform content;
@@ -91,8 +88,25 @@ public class RulesGuidePopup : MonoBehaviour
         closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 0f);
         closeRect.pivot = new Vector2(0.5f, 0f);
         closeRect.sizeDelta = new Vector2(240f, 64f);
-        closeRect.anchoredPosition = new Vector2(0f, 28f);
+        closeRect.anchoredPosition = new Vector2(158f, 28f);
         close.onClick.AddListener(Close);
+
+        // 따라 하기 안내를 처음부터 다시 (v1.4.2 6번)
+        Button learn = ReportPopup.CreateButton(window, "LearnButton", "따라 하며 배우기", UIPalette.Neutral, UIPalette.Ink, 26f);
+        var learnRect = (RectTransform)learn.transform;
+        learnRect.anchorMin = learnRect.anchorMax = learnRect.pivot = new Vector2(0.5f, 0f);
+        learnRect.sizeDelta = new Vector2(300f, 64f);
+        learnRect.anchoredPosition = new Vector2(-128f, 28f);
+        learn.onClick.AddListener(RestartGuide);
+    }
+
+    // 로비면 바로 시작하고, 타이틀이면 로비에 들어갈 때, 게임이면 다음 창부터 나온다. 이 창은 설정창에서 열리므로 설정창도 닫는다
+    private void RestartGuide()
+    {
+        GuideProgress.Restart();
+        Close();
+        var settings = FindFirstObjectByType<SettingsView>();
+        if (settings != null) settings.Close();
     }
 
     private void BuildTabs(RectTransform window)
@@ -295,10 +309,12 @@ public class RulesGuidePopup : MonoBehaviour
             new Section("무인도",
                 "도착하면 3턴 동안 영업정지예요. 그 사이 더블이 나오면 풀려나고, 그 더블만큼 이동해요.",
                 "더블이 아니면 이동하지 못하고 남은 턴이 하나씩 줄어요.",
-                "탈출권이 있으면 바로 빠져나올 수 있어요."),
+                "탈출권이 있으면 바로 빠져나올 수 있어요.",
+                "프랜차이즈 거리에서는 영업정지라고 나와요."),
             new Section("세계여행",
                 "도착하면 다음 차례에 가고 싶은 칸을 골라 이동해요. 세계여행 칸은 고를 수 없어요.",
-                "세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요."),
+                "세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요.",
+                "프랜차이즈 거리에서는 배달 출장이라고 나와요."),
             new Section("세금과 기부금",
                 "세무조사 칸에 도착하면 세금 100,000원을 내요. 현금이 모자라면 가진 만큼만 내요.",
                 "낸 세금은 적립금으로 쌓이고, 기부금 수령 칸에 도착한 사람이 쌓인 돈을 전부 받아요.",

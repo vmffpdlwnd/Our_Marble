@@ -7,6 +7,7 @@ using System.Text;
 using Fusion.Photon.Realtime;
 using Photon.Realtime;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Profile;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -30,7 +31,7 @@ using Debug = UnityEngine.Debug;
 public static class DeployTasks
 {
     // itch.io 프로젝트와 채널. butler는 폴더를 그대로 올리므로 zip은 만들지 않는다.
-    public const string ItchGame = "vmffpdlwnd35/our-marble";
+    public const string ItchGame = "vmffpdlwnd35/our-dice-trip";
     public const string WebChannel = "html5";
     public const string WindowsChannel = "windows";
 
@@ -164,33 +165,111 @@ public static class DeployTasks
             development = choice == 2;
         }
 
-        if (includesWeb) ApplyWebSettings();
+        if (includesWeb) ApplyWebSettings(development);
         return true;
     }
 
     /// <summary>
     /// 웹 빌드 설정을 맞춘다.
     /// Name Files As Hashes: 빌드마다 파일 이름이 달라져서 브라우저가 옛 파일(캐시)을 쓰지 않는다.
-    /// 압축 끄기(Disabled): itch.io가 압축된 파일을 제대로 내려주지 않아서 지금처럼 끈 상태로 둔다.
-    /// 바꾼 값은 ProjectSettings에 저장되므로 커밋에 같이 넣는다.
+    /// 압축(Brotli): 내려받는 양을 줄인다. itch.io는 확장자가 .br인 파일을 Brotli로 내려준다. (Decompression Fallback은 끈 채로 둔다. 켜면 확장자가 바뀐다)
+    /// 코드 크기(IL2CPP Optimize Size, 용량 우선 최적화): 웹에서 두 번째로 큰 파일인 wasm을 줄인다. 보드게임이라 계산 속도보다 받는 크기가 중요하다.
+    /// 바꾼 값은 ProjectSettings에 저장되므로 커밋에 같이 넣는다. (코드 최적화 방식만 그 PC의 Library에 저장돼서, 빌드할 때마다 여기서 맞춘다)
     /// </summary>
-    private static void ApplyWebSettings()
+    private static void ApplyWebSettings(bool development)
     {
+        ApplyWebCodeOptimization(development);
+
         bool changed = false;
+        if (PlayerSettings.GetIl2CppCodeGeneration(NamedBuildTarget.WebGL) != Il2CppCodeGeneration.OptimizeSize)
+        {
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
+            AddLog("웹의 IL2CPP 코드 생성을 용량 우선(Optimize Size)으로 바꿨어요. (ProjectSettings.asset을 커밋해 주세요)");
+            changed = true;
+        }
         if (!PlayerSettings.WebGL.nameFilesAsHashes)
         {
             PlayerSettings.WebGL.nameFilesAsHashes = true;
             AddLog("Name Files As Hashes를 켰어요. (ProjectSettings.asset을 커밋해 주세요)");
             changed = true;
         }
-        if (PlayerSettings.WebGL.compressionFormat != WebGLCompressionFormat.Disabled)
+        if (PlayerSettings.WebGL.compressionFormat != WebGLCompressionFormat.Brotli)
         {
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            AddLog("웹 압축 방식을 Disabled로 바꿨어요. (ProjectSettings.asset을 커밋해 주세요)");
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
+            AddLog("웹 압축 방식을 Brotli로 바꿨어요. (ProjectSettings.asset을 커밋해 주세요)");
             changed = true;
         }
         if (changed) AssetDatabase.SaveAssets();
     }
+
+    // 배포 빌드의 코드 최적화 방식. 용량이 가장 작지만 빌드가 오래 걸린다. 너무 오래 걸리면 "DiskSize"로 바꾼다 (조금 커지고 빨라진다)
+    private const string WebReleaseCodeOptimization = "DiskSizeLTO";
+
+    /// <summary>
+    /// 웹 배포 빌드의 코드 최적화를 용량 우선으로 맞춘다. 개발 빌드는 빨리 만드는 게 중요해서 건드리지 않는다.
+    /// 이 설정은 웹 빌드 모듈(UnityEditor.WebGL) 안에만 있다. 바로 쓰면 웹 모듈이 없는 PC에서 컴파일이 안 되므로 이름으로 찾아 쓴다.
+    /// </summary>
+    private static void ApplyWebCodeOptimization(bool development)
+    {
+        if (development) return;
+        try
+        {
+            Type settings = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions");
+            System.Reflection.PropertyInfo property = settings?.GetProperty("codeOptimization");
+            if (property == null)
+            {
+                AddLog("웹 코드 최적화 설정을 찾지 못해 그대로 빌드해요. Build Profiles > Web의 Code Optimization에서 Disk Size with LTO를 골라 주세요.");
+                return;
+            }
+
+            object wanted = Enum.Parse(property.PropertyType, WebReleaseCodeOptimization);
+            if (Equals(property.GetValue(null), wanted)) return;
+            property.SetValue(null, wanted);
+            AddLog($"웹 코드 최적화를 {WebReleaseCodeOptimization}로 바꿨어요. 용량이 줄고 빌드는 더 오래 걸려요.");
+        }
+        catch (Exception e)
+        {
+            AddLog("웹 코드 최적화를 바꾸지 못해 그대로 빌드해요: " + e.Message);
+        }
+    }
+
+    // ───────────── 웹 용량 ─────────────
+
+    /// <summary>
+    /// 웹 빌드의 용량을 기록에 남긴다. 처음 화면이 뜨기 전에 받는 파일(Build 폴더)과, 필요할 때 받는 파일(StreamingAssets)을 나눠 적는다.
+    /// 용량이 갑자기 늘었는지 버전마다 비교하려고 둔다.
+    /// </summary>
+    private static void LogWebSize(string dir)
+    {
+        string build = Path.Combine(dir, "Build");
+        if (!Directory.Exists(build)) return;
+
+        long first = 0;
+        var parts = new List<string>();
+        foreach (string file in Directory.GetFiles(build))
+        {
+            long size = new FileInfo(file).Length;
+            first += size;
+            // 파일 이름 앞은 내용으로 만든 값이라 알아보기 어렵다. 종류(data.br, wasm.br 등)만 적는다
+            string name = Path.GetFileName(file);
+            int dot = name.IndexOf('.');
+            parts.Add($"{(dot >= 0 ? name.Substring(dot + 1) : name)} {Megabytes(size)}");
+        }
+        AddLog($"웹 첫 내려받기: {Megabytes(first)} ({string.Join(", ", parts)})");
+
+        long later = FolderSize(Path.Combine(dir, "StreamingAssets"));
+        if (later > 0) AddLog($"웹에서 필요할 때 받는 파일(배경음): {Megabytes(later)}");
+    }
+
+    private static long FolderSize(string folder)
+    {
+        if (!Directory.Exists(folder)) return 0;
+        long size = 0;
+        foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories)) size += new FileInfo(file).Length;
+        return size;
+    }
+
+    private static string Megabytes(long bytes) => $"{bytes / (1024f * 1024f):0.0}MB";
 
     // ───────────── 빌드 ─────────────
 
@@ -252,6 +331,7 @@ public static class DeployTasks
         }
 
         AddLog($"{Name(target)} 빌드 완료: {summary.totalSize / (1024f * 1024f):0.0}MB, {summary.totalTime.TotalSeconds:0}초 → {dir}");
+        if (target == Target.Web) LogWebSize(dir);
         return true;
     }
 

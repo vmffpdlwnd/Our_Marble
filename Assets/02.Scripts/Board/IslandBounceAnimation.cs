@@ -40,6 +40,14 @@ public class IslandBounceAnimation : MonoBehaviour
         ResetVisual();
     }
 
+    /// <summary>제자리를 옮긴다. 움직임이 끝나면 기억해 둔 자리로 돌아가므로 위치만 바꾸면 되돌아온다.</summary>
+    public void MoveOrigin(Vector2 offset)
+    {
+        Initialize();
+        originPosition += (Vector3)offset;
+        ResetVisual();
+    }
+
     public void PlayAnimation()
     {
         if (!isActiveAndEnabled) return;

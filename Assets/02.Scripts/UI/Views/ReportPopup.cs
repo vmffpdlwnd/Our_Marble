@@ -35,11 +35,11 @@ public class ReportPopup : MonoBehaviour
     // ───────────── "신고" 버튼 ─────────────
 
     /// <summary>
-    /// parent에 작은 "신고" 버튼을 만들거나(처음) 다시 쓴다. onClick이 null이면 숨긴다. 위치와 크기는 부르는 쪽이 정한다.
+    /// parent에 작은 "정보" 버튼을 만들거나(처음) 다시 쓴다. 누르면 플레이어 정보 창을 연다 (v1.4.2 4번. 전에는 바로 신고였다). onClick이 null이면 숨긴다. 위치와 크기는 부르는 쪽이 정한다.
     /// </summary>
     /// <param name="shapeSource">바탕 모양을 빌려 올 그림</param>
     /// <param name="fontSource">글꼴을 빌려 올 글자</param>
-    public static Button SetButton(ref Button button, Transform parent, Image shapeSource, TMP_Text fontSource, Action onClick)
+    public static Button SetInfoButton(ref Button button, Transform parent, Image shapeSource, TMP_Text fontSource, Action onClick)
     {
         if (onClick == null)
         {
@@ -50,7 +50,7 @@ public class ReportPopup : MonoBehaviour
         BorrowStyle(shapeSource, fontSource);
         if (button == null)
         {
-            button = CreateButton(parent, "ReportButton", "신고", UIPalette.RedBg, UIPalette.RedText, 20f);
+            button = CreateButton(parent, "InfoButton", "정보", Color.white, UIPalette.Ink, 20f);
             var layout = button.gameObject.AddComponent<LayoutElement>(); // 부모가 자동 배치를 해도 끼어들지 않게
             layout.ignoreLayout = true;
         }

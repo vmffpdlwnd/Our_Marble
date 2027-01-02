@@ -3285,6 +3285,12 @@ MonoBehaviour:
     nicknameText: {fileID: 4584333921485164215}
     assetText: {fileID: 3739428407933667446}
   closeButton: {fileID: 4899538299350353456}
+  decor:
+    crownSprite: {fileID: 21300000, guid: 27f28beb43e94711b99cfc5534479ebd, type: 3}
+    raysSprite: {fileID: 21300000, guid: 7f973a8f5e5f456b89f24cf770a52433, type: 3}
+    laurelSprite: {fileID: 21300000, guid: cd95da6ad4fe45ab8f1986c643823d03, type: 3}
+    sparkleSprite: {fileID: 21300000, guid: f84f89852fcc4c9e9f2977e79c805226, type: 3}
+    trophySprite: {fileID: 21300000, guid: 29eb06bce6d94bd0b15aa246ba4a47ca, type: 3}
 --- !u!1 &4683244273331830033
 GameObject:
   m_ObjectHideFlags: 0
@@ -4710,7 +4716,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB9C8\uBE14\uC655"
+  m_text: "\uC5EC\uD589\uC655"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}
   m_sharedMaterial: {fileID: -2759815069154269271, guid: cafdd8020a9b4584ab3202fc6b118037, type: 2}

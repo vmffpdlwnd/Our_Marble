@@ -6,10 +6,10 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 플레이어 정보 창 (v1.4.1 9번). 다른 사람의 이름이나 초상화를 누르면 뜨는 작은 창이다.
-/// 여는 곳: 로비 채팅 이름(LobbyChatView), 대기방 자리(RoomSetupView), 대기방 채팅 이름(RoomSetupView). 봇과 나는 열지 않는다.
+/// 여는 곳: 로비 채팅 이름(LobbyChatView), 대기방 자리와 채팅 이름(RoomSetupView), 게임 화면의 플레이어 카드(PlayerInfoView)와 채팅 이름(InGameChatView), 결과 카드(GameResultView). 봇과 나는 열지 않는다.
 /// 보이는 것: 초상화, 닉네임, 풀네임. 버튼: 친구 추가/삭제, 차단/해제, 신고. 프로필을 바꾸는 기능은 없다(내 정보 창에서만).
-/// 친구와 차단은 FriendService가 맡는다(지금은 이 기기에 임시 저장. v1.4.2에서 PlayFab).
-/// 풀네임은 "닉네임#계정 번호 끝 4글자"로 만든다. PlayFab의 실제 풀네임은 겹쳐서 꼬리가 더 길어진 드문 경우만 다르다 (정확한 값은 v1.4.2에서 PlayFab에 묻는다).
+/// 친구와 차단은 FriendService가 맡는다.
+/// 풀네임은 먼저 "닉네임#계정 번호 끝 4글자"로 보여 주고, PlayFab에 물어서 정확한 값으로 바꾼다. (겹쳐서 꼬리가 더 길어진 드문 경우만 다르다. v1.4.2 3번)
 /// 손가락으로도 누르기 쉽게 버튼을 크게 둔다 (v1.4.2 모바일).
 /// </summary>
 public class PlayerInfoPopup : MonoBehaviour
@@ -47,20 +47,23 @@ public class PlayerInfoPopup : MonoBehaviour
         Show(new Target { AccountId = accountId, Nickname = nickname }, shapeSource, fontSource);
     }
 
-    /// <summary>대기방의 사람(게임 번호)으로 연다. 계정 번호와 초상화는 방 정보에서 찾는다.</summary>
-    public static void ShowRoomPlayer(long playerId, string nickname, Image shapeSource, TMP_Text fontSource)
+    /// <summary>
+    /// 대기방이나 게임의 사람(게임 번호)으로 연다. 계정 번호와 초상화는 방 정보에서 찾는다.
+    /// 재접속해서 게임에 바로 들어오면 방 정보가 없을 수 있어, 초상화를 아는 곳(게임 화면)은 portrait로 넘긴다.
+    /// </summary>
+    public static void ShowRoomPlayer(long playerId, string nickname, Image shapeSource, TMP_Text fontSource, Sprite portrait = null)
     {
         if (playerId == LocalPlayer.Id) return;
         PhotonConnection photon = PhotonConnection.Instance;
         string account = photon.OfflineMode ? null : photon.LobbyBridge.AccountIdOf(playerId);
 
-        Sprite face = null;
+        Sprite face = portrait;
         var players = LobbyManager.CurrentRoom?.Players;
         int index = players != null ? players.FindIndex(p => p.playerId == playerId) : -1;
         if (index >= 0)
         {
             if (players[index].bot) return; // 봇은 열지 않는다
-            face = PortraitLibrary.For(players[index].portraitId, index);
+            if (face == null) face = CharacterPortrait.For(players[index].loadout, index);
             if (string.IsNullOrEmpty(nickname)) nickname = players[index].nickname;
         }
 
@@ -251,13 +254,22 @@ public class PlayerInfoPopup : MonoBehaviour
         target = shown;
         PhotonConnection.Instance.Friends.Remember(target.AccountId, target.Nickname); // 닉네임이 바뀌었으면 목록의 이름도 바꾼다
 
-        portrait.sprite = target.Portrait != null ? target.Portrait : PortraitLibrary.Default(0);
+        portrait.sprite = target.Portrait != null ? target.Portrait : CharacterPortrait.For(null, 0); // 로비 채팅에서 연 사람의 모습은 몰라서 기본 모습
         nameText.text = Loc.TName(target.Nickname ?? "");
         Loc.Bind(fullNameText, "풀네임: {0}", FullName(target.Nickname, target.AccountId));
         Refresh();
 
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
+        ShowExactFullName(target.AccountId);
+    }
+
+    // PlayFab에 저장된 풀네임으로 바꾼다. 묻는 동안 다른 사람을 열었거나 창이 없어졌으면 그만둔다
+    private async void ShowExactFullName(string accountId)
+    {
+        string exact = await PhotonConnection.Instance.People.FullNameOfAsync(accountId);
+        if (this == null || string.IsNullOrEmpty(exact) || target.AccountId != accountId) return;
+        Loc.Bind(fullNameText, "풀네임: {0}", exact);
     }
 
     /// <summary>"닉네임#계정 번호 끝 4글자". PlayFab 표시 이름과 같은 규칙의 첫 모양이다.</summary>

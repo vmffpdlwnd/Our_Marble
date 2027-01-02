@@ -134,6 +134,7 @@ public class BoardController : MonoBehaviour
             boardTiles[i].SetIslandActive(tileData != null && tileData.Type == TileType.ISLAND);
             boardTiles[i].SetWorldTravelActive(tileData != null && tileData.Type == TileType.WORLD_TRAVEL);
             boardTiles[i].SetCharityActive(tileData != null && tileData.Type == TileType.CHARITY);
+            boardTiles[i].ApplyStageArt(BoardManager.Instance.BoardData);
 
             PropertyData propertyData = tileData != null && tileData.Type == TileType.PROPERTY
                 ? PropertyManager.Instance.GetData(tileData.PropertyId)
@@ -175,10 +176,10 @@ public class BoardController : MonoBehaviour
                 return property != null ? Loc.TShort(property.CityName) : $"?{tileData.PropertyId}";
             case TileType.START:        return Loc.TShort("출발");
             case TileType.GOLDEN_KEY:   return Loc.TShort("황금열쇠");
-            case TileType.ISLAND:       return Loc.TShort("무인도");
+            case TileType.ISLAND:       return Loc.TShort(StageText.Of("무인도"));
             case TileType.DONATION:     return Loc.TShort("기부금 납부");
             case TileType.CHARITY:      return Loc.TShort("기부금 수령");
-            case TileType.WORLD_TRAVEL: return Loc.TShort("세계여행");
+            case TileType.WORLD_TRAVEL: return Loc.TShort(StageText.Of("세계여행"));
             default:                    return tileData.Type.ToString();
         }
     }

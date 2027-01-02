@@ -1,5 +1,6 @@
 using System;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -195,6 +196,19 @@ public abstract class UIView : MonoBehaviour
     protected static void SetActive(GameObject target, bool active)
     {
         if (target != null) target.SetActive(active);
+    }
+
+    /// <summary>글자를 넣고, 칸보다 길면(주로 영어) 잘리지 않게 크기를 줄인다. 짧으면 원래 크기 그대로다.</summary>
+    protected static void SetFitText(TMP_Text label, string text)
+    {
+        if (label == null) return;
+        if (!label.enableAutoSizing)
+        {
+            label.fontSizeMax = label.fontSize; // 프리팹에 정한 크기보다 커지지는 않게 한다
+            label.fontSizeMin = 16f;
+            label.enableAutoSizing = true;
+        }
+        label.text = text;
     }
 
     /// <summary>초상화가 있으면 원래 색으로, 없으면 플레이어 색 자리표시로 둔다.</summary>

@@ -21,7 +21,7 @@ public class GameResultView : UIView
         public long FinalAsset;   // 파산이면 못 낸 금액만큼 음수 (금액을 모르면 0)
         public bool IsWinner;
         public bool IsBankrupt;
-        public Action OnReport;   // 신고 버튼을 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
+        public Action OnOpenInfo; // 정보 버튼이나 초상화를 눌렀을 때. null이면 버튼 없음 (자기 자신, 봇)
     }
 
     private static readonly Color WinBadgeBg = new Color32(255, 224, 138, 255);
@@ -45,11 +45,14 @@ public class GameResultView : UIView
         public TMP_Text rankText;
         public TMP_Text nicknameText;
         public TMP_Text assetText;
-        [NonSerialized] public Button reportButton; // 코드로 만든다
+        [NonSerialized] public Button infoButton; // 코드로 만든다
     }
 
     [SerializeField] private CardRefs[] cards = new CardRefs[4];
     [SerializeField] private Button closeButton;
+
+    [Header("승리 연출 그림 (v1.4.2 4번)")]
+    [SerializeField] private ResultDecor decor = new ResultDecor();
 
     public override void Bind()
     {
@@ -97,7 +100,7 @@ public class GameResultView : UIView
             if (!used) continue;
 
             var e = entries[i];
-            SetReportButton(refs, e.OnReport);
+            SetInfoButton(refs, e.OnOpenInfo);
             Color playerColor = UIPalette.PlayerColor(e.ColorIndex);
 
             if (refs.background != null) refs.background.color = UIPalette.PlayerLightColor(e.ColorIndex);
@@ -127,16 +130,23 @@ public class GameResultView : UIView
             }
         }
 
+        // 승리 연출 그림은 우승자 카드에 붙인다. 1등이 탈주했으면 2등 카드일 수 있다
+        Transform winnerCard = null;
+        for (int i = 0; i < cards.Length && entries != null && i < entries.Count; i++)
+            if (entries[i].IsWinner && cards[i] != null && cards[i].root != null) winnerCard = cards[i].root.transform;
+        decor.Attach(transform.Find("GameResultPopup/Window"), winnerCard);
+
         SetCountdown(0);
         SetOnClick(closeButton, () => { Close(); onClose?.Invoke(); });
         PlayEntrance(entries);
     }
 
-    // 카드 맨 아래(자산 금액 밑)에 신고 버튼을 둔다 (v1.4.0)
-    private static void SetReportButton(CardRefs refs, Action onReport)
+    // 카드 맨 아래(자산 금액 밑)에 플레이어 정보 버튼을 둔다 (v1.4.2 4번. 전에는 신고 버튼)
+    private static void SetInfoButton(CardRefs refs, Action onOpenInfo)
     {
         if (refs.root == null) return;
-        Button button = ReportPopup.SetButton(ref refs.reportButton, refs.root.transform, refs.resultBadge, refs.nicknameText, onReport);
+        PlayerInfoPopup.SetClick(refs.portraitImage, onOpenInfo);
+        Button button = ReportPopup.SetInfoButton(ref refs.infoButton, refs.root.transform, refs.resultBadge, refs.nicknameText, onOpenInfo);
         if (button == null) return;
 
         var rect = (RectTransform)button.transform;
@@ -196,6 +206,7 @@ public class GameResultView : UIView
             // 우승자: 한 번 더 튀고 배지 별이 돌며, 꽃가루가 터진다
             float shine = at + 0.4f;
             entrance.Insert(shine, card.DOPunchScale(Vector3.one * 0.08f, 0.35f, 5, 0.6f));
+            decor.Play(entrance, shine);
             foreach (var star in refs.badgeStars)
             {
                 if (star == null) continue;

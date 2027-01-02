@@ -19,6 +19,9 @@ var MAX_PLAYERS = 4;        // 한 판의 최대 인원 (LocalLobbyHost.MaxPlaye
 var MIN_PLAYERS = 2;        // 기록하는 판의 최소 사람 수. 사람이 1명이면 봇전이라 기록하지 않는다 (GameRecord.MinHumans)
 var LAST_REPORT_KEY = "LastReportedGame"; // 호스트가 마지막으로 보고한 판 (부른 사람의 내부 데이터)
 var MOVED_TO_KEY = "MovedTo";             // 이메일을 바꿔 옮겨 간 옛 계정의 표시 (PlayFabIdentity.MovedToKey)
+// 이메일을 바꿀 때 새 계정에 그대로 옮기는 플레이어 데이터 (v1.4.2 3번). 계정에 저장하는 것이 늘면 여기에도 넣는다
+// 업적(AchievementRules.UserDataKey), 친구와 차단(FriendRemote.FriendsKey, BlockedKey), 꾸미기(CosmeticService.LoadoutKey, v1.4.2 5번)
+var MOVED_DATA_KEYS = ["Achievements", "Friends", "Blocked", "Loadout"];
 var SECRET_KEY_NAME = "AdminSecretKey";   // Title Internal Data에 둔 비밀 키의 이름
 
 // ───────────── 전적 보고와 맞대조 (v1.3.3 4번, 9번) ─────────────
@@ -373,7 +376,7 @@ function saveSanctions(game, info) {
 // 옛 계정의 세션으로 부른다. (currentPlayerId = 옛 계정)
 //   { check: true }        준비됐는지만 묻는다. 비밀 키가 들어 있으면 { ok: true }
 //   { newTicket: "..." }   새 계정의 세션 티켓으로 새 계정이 부른 사람의 것인지 확인하고,
-//                          옛 계정의 전적과 제재 단계를 새 계정에 넘긴 뒤, 옛 계정에 옮겨 간 표시를 남기고 옛 계정을 지운다. → { ok: true }
+//                          옛 계정의 전적, 제재 단계, 업적, 친구, 차단을 새 계정에 넘긴 뒤, 옛 계정에 옮겨 간 표시를 남기고 옛 계정을 지운다. → { ok: true }
 // 몇 번을 다시 불러도 결과가 같다. (전적은 더하지 않고 같은 값으로 쓴다) 그래서 중간에 실패하면 클라이언트가 다시 부르면 된다.
 handlers.moveAccount = function (args) {
     var key = readSecretKey();
@@ -407,6 +410,17 @@ handlers.moveAccount = function (args) {
         copied[SANCTION_KEY] = sanctionValue;
         server.UpdateUserReadOnlyData({ PlayFabId: newId, Data: copied });
     }
+
+    // 업적, 친구, 차단, 꾸미기도 넘긴다 (v1.4.2 3번). 저장한 적이 있는 것만 쓴다
+    var saved = server.GetUserData({ PlayFabId: currentPlayerId, Keys: MOVED_DATA_KEYS });
+    var movedData = {}, movedCount = 0;
+    for (var i = 0; i < MOVED_DATA_KEYS.length; i++) {
+        var value = valueOf(saved && saved.Data, MOVED_DATA_KEYS[i]);
+        if (value === null) continue;
+        movedData[MOVED_DATA_KEYS[i]] = value;
+        movedCount++;
+    }
+    if (movedCount > 0) server.UpdateUserData({ PlayFabId: newId, Data: movedData, Permission: "Private" });
 
     // 옮겨 간 표시: 지워지기 전에 옛 이메일로 로그인하면 클라이언트가 이 표시를 보고 막는다
     var moved = {};

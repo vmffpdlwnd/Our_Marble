@@ -26,7 +26,7 @@ UI 크기	UI size
 닫기	Close
 
 # ── 타이틀(로그인 씬) ──
-우리의마블	Our Marble
+우리의 주사위 여행	Our Dice Trip
 닉네임	Nickname
 닉네임 입력	Enter your nickname
 시작	Start
@@ -52,7 +52,7 @@ UI 크기	UI size
 이미 있는 이메일이에요. 비밀번호를 정하는 메일을 보냈어요	This email already exists. We sent a password email
 이미 있는 이메일이에요. 메일을 보내지 못했으니 메일 다시 보내기를 눌러 주세요	This email already exists. We couldn't send the email, so press Resend email
 처음이면 이메일만 넣고 '이메일 인증'을 눌러 주세요. 이메일은 나중에 '내 계정'에서 바꿀 수 있지만 주소를 정확히 확인해 주세요. 이미 가입했다면 비밀번호도 넣고 로그인해요.	If you're new, enter only your email and press 'Email verify'. You can change it later in 'My account', but check the address carefully. If you've already signed up, also enter your password and log in.
-메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목은 Our Marble account recovery예요. 안 보이면 스팸함을 확인해 주세요.	Set your password from the link in the email, then enter it here. The email subject is 'Our Marble account recovery'. Check your spam folder if you don't see it.
+메일의 링크에서 비밀번호를 정한 뒤 여기에 입력해 주세요. 메일은 영어로 오고 제목에 account recovery라고 적혀 있어요. 안 보이면 스팸함을 확인해 주세요.	Set your password from the link in the email, then enter it here. The email subject includes 'account recovery'. Check your spam folder if you don't see it.
 이메일 인증	Email verify
 가입 완료	Complete sign-up
 메일 다시 보내기	Resend email
@@ -107,8 +107,6 @@ UI 크기	UI size
 나가기	Exit
 취소	Cancel
 변경	Edit
-초상화 선택	Portrait
-선택됨	Selected
 방 이름	Room name
 방 이름을 입력해 주세요	Enter a room name
 최대 인원	Max players
@@ -224,9 +222,9 @@ UI 크기	UI size
 방이 없어졌거나 게임이 시작돼서 로비로 나왔어요	The room is gone or the game started, so you returned to the lobby
 
 # ── 로비 씬의 견본 글 (복제용 틀이라 화면에는 거의 안 보이지만, 번역이 없다는 경고가 뜨지 않게 둔다) ──
-주말 마블 한판	Weekend Marble Match
-우리들마블방	Our Marble Room
-우리들마블방​	Our Marble Room​
+주말 여행 한판	Weekend Trip Match
+주사위 여행방	Dice Trip Room
+주사위 여행방​	Dice Trip Room​
 초보 환영방	Beginners Welcome
 프로만 오세요	Pros only
 친구들끼리	Just friends
@@ -234,7 +232,7 @@ UI 크기	UI size
 여행가	Traveler
 건물부자	Building Tycoon
 주사위요정	Dice Fairy
-마블왕	Marble King
+여행왕	Trip King
 12명	12
 12 <size=75%><color=#C9A770>/ 30 턴</color></size>	12 <size=75%><color=#C9A770>/ 30 turns</color></size>
 28승 20패 <size=80%><color=#8C90A8>(58%)</color></size>	28W 20L <size=80%><color=#8C90A8>(58%)</color></size>
@@ -274,7 +272,6 @@ UI 크기	UI size
 100,000원	₩100,000
 
 # ── 보강: 빠져 있던 글 ──
-마음에 드는 그림을 눌러 바꿔 보세요	Click a picture to change it
 아직 메시지가 없어요\n첫 인사를 남겨 보세요	No messages yet\nSay hello!
 게임을 시작하기 전에 설정을 확인해 주세요	Check the settings before you start
 모든 플레이어가 준비를 마치면 게임을 시작할 수 있어요	You can start once all players are ready
@@ -283,7 +280,7 @@ UI 크기	UI size
 클래식 월드 · 방장 주사위요정	Classic World · Host: Dice Fairy
 클래식 월드 · 방장 땅부자	Classic World · Host: Land Tycoon
 클래식 월드 · 방장 여행가	Classic World · Host: Traveler
-클래식 월드 · 방장 마블왕	Classic World · Host: Marble King
+클래식 월드 · 방장 여행왕	Classic World · Host: Trip King
 클래식 월드 · 방장 건물부자	Classic World · Host: Building Tycoon
 
 # ── 게임 화면: 땅(도시) 이름 ──
@@ -312,29 +309,29 @@ UI 크기	UI size
 서울	Seoul
 
 # ── 게임 화면: 2맵 가게 이름 (가상 프랜차이즈) ──
-노노치킨	Nono Chicken
-교교치킨	Gyogyo Chicken
-기가커피	Giga Coffee
-굽지마치킨	Gupjima Chicken
-BBG치킨	BBG Chicken
-시댁치킨	In-Law Chicken
-도미솔피자	Domisol Pizza
-피자헉	Pizza Huk
-마마존스	Mama Jones
-열심당	Yeolsimdang
-미세스피자	Mrs. Pizza
-피자학원	Pizza School
-맥도날두	McDonaldu
-원썸카페	Onesome Cafe
-버거퀸	Burger Queen
-놋데리아	Notteria
-파파스터치	Papa's Touch
-쉐이크쉭	Shake Shik
-런던바게뜨	London Baguette
-베스킨32	Beskin 32
-던져도너츠	Toss Donuts
-컵컵케이크	Cupcup Cake
-설빵	Seolbbang
+바삭북치킨	Crunchy Drumstick
+기와장독치킨	Tile Roof Chicken
+나침반다방	Wayfarer Cafe
+화덕굴뚝치킨	Chimney Chicken
+보라천막치킨	Purple Tent Chicken
+울타리집치킨	Picket Fence Chicken
+콧노래피자	Melody Slice
+둥근해피자	Sunny Side Pizza
+꽃창가피자	Window Box Pizza
+새벽굴뚝빵집	Daybreak Bakery
+리본하트피자	Sweetheart Pizza
+시계탑피자	Clock Tower Pizza
+부릉부릉버거	Vroom Burger
+크림발코니	Cream Balcony
+등대버거	Lighthouse Burger
+기찻길버거	Railcar Burger
+바퀴달린버거	Rolling Bun
+유리창셰이크	Window Seat Shakes
+우체통빵집	Mailbox Bakery
+구름스쿱	Cloud Scoop
+굴렁쇠도넛	Hoop Donuts
+찻잎항구	Tea Harbor
+눈사람빙수	Snowman Shaved Ice
 
 # ── 게임 화면: 칸 이름과 카드 ──
 출발	Start
@@ -345,7 +342,6 @@ BBG치킨	BBG Chicken
 기부금 수령	Collect donations
 세계여행	World Tour
 칸 이동	Move tiles
-무인도 표류	Castaway
 시공의 폭풍에 휩쓸려 무인도에 표류했다.\n옆엔 배구공 ‘왓슨’뿐이다.	A space-time storm left you stranded on an island.\nYour only friend is a volleyball named Watson.
 고객 감사금	Customer Tip
 친절한 배달에 감동한 고객이 팁을 지급했다.	A happy customer tipped you for a kind delivery.
@@ -388,6 +384,61 @@ BBG치킨	BBG Chicken
 황금열쇠 {0}	Golden Key {0}
 땅 {0}	Property {0}
 플레이어 {0}	Player {0}
+
+# ── 게임 화면: 세계여행 맵의 카드 (v1.4.2 2번, CardDisplay) ──
+불시착	Crash Landing
+비행기가 외딴섬에 불시착했다.\n무인도로 바로 간다.	Your plane crash-landed on a remote island.\nGo straight to the Island.
+환전 대박	Exchange Jackpot
+환율이 올랐다! 남은 외화를 바꿔 돈을 번다.	The exchange rate jumped! You make money on your leftover currency.
+수하물 초과	Excess Baggage
+짐이 너무 무겁다. 초과 요금을 낸다.	Your bags are too heavy. Pay the extra fee.
+귀국 항공편	Flight Home
+집으로 가는 비행기에 올랐다.\n출발 칸으로 간다.	You board a flight home.\nGo to Start.
+길을 잘못 들었어	Wrong Turn
+지도를 거꾸로 봤다. 3칸 뒤로 간다.	You held the map upside down. Move back 3 tiles.
+급행열차	Express Train
+급행열차를 잡아탔다. 3칸 앞으로 간다.	You caught the express. Move forward 3 tiles.
+세계일주 티켓	Round-the-World Ticket
+세계일주 티켓에 당첨됐다.\n세계여행 칸으로 이동한다.	You won a round-the-world ticket.\nGo to World Tour.
+봉사 여행 후원	Volunteer Trip Fund
+봉사 여행에 후원금이 모였다.\n기부금 수령 칸으로 이동한다.	Donations came in for your volunteer trip.\nGo to Collect donations.
+국제 구호 모금	Global Relief Drive
+구호 모금에 함께하기로 했다.\n기부금 납부 칸으로 이동한다.	You decide to join a relief drive.\nGo to Donate.
+여행 중 생일	Birthday Abroad
+여행지에서 생일을 맞았다! 모두에게서 축하금을 받는다.	It's your birthday on the road! Collect a gift from every player.
+기념품 한턱	Souvenir Treat
+모두에게 기념품을 돌린다. 모두에게 돈을 준다.	You bring souvenirs for everyone. Pay every player.
+태풍 피해 복구	Typhoon Repairs
+태풍이 지나갔다.\n건물 하나당 수리비를 낸다.	A typhoon passed through.\nPay a fee for each building.
+탑승권 뒤바뀜	Boarding Pass Mix-up
+탑승권이 뒤바뀌었다!\n무작위 상대와 자리를 바꾼다.	Boarding passes got swapped!\nSwap places with a random player.
+축제 성수기	Festival Season
+축제 기간! 내 땅 하나를 골라\n다음 통행료를 2배로 받는다.	Festival time! Choose one of your lands.\nIts next toll is doubled.
+VIP 여행 패스	VIP Travel Pass
+VIP 패스를 손에 넣었다!\n남의 땅 통행료를 한 번 내지 않는다.	You got a VIP pass!\nSkip one toll on another player's land.
+얼리버드 할인	Early Bird Deal
+얼리버드 할인을 잡았다!\n남의 땅 통행료를 한 번 절반만 낸다.	You grabbed an early bird deal!\nPay half of one toll on another player's land.
+구조 수상비행기	Rescue Seaplane
+수상비행기를 예약해 두었다.\n무인도에 갇히면 바로 탈출한다.	A rescue seaplane is booked.\nIf you're stuck on the island, escape at once.
+외교 여권	Diplomatic Passport
+외교 여권을 받았다.\n내 땅이 인수될 때 한 번 막는다.	You got a diplomatic passport.\nBlock one takeover of your land.
+현지 건설 제휴	Local Partner
+현지 건설사가 할인을 약속했다.\n건설할 때 건설비를 절반만 낸다.	A local builder promised a discount.\nPay half the cost when you build.
+해외 수당	Overseas Allowance
+해외 근무 수당이 나왔다.\n다음 월급을 2배로 받는다.	Your overseas allowance came in.\nYour next salary is doubled.
+
+# ── 게임 화면: 프랜차이즈 거리의 칸 이름과 카드 (v1.4.2 2번, StageText, CardDisplay) ──
+영업정지	Closed
+배달 출장	Delivery
+영업정지 {0}턴	Closed ({0})
+영업 재개	Reopen
+영업 재개!	Back in business!
+영업정지 해제권 <b>{0}장</b>	Reopen card <b>x{0}</b>
+뉴비 옵션: 배달 출장 목적지는 자동으로 골라요	Beginner Mode: your Delivery destination is picked for you
+무인도 표류	Castaway
+시공의 폭풍에 휩쓸려 무인도에 표류했다.\n가게는 영업정지!	A space-time storm left you stranded on an island.\nYour shop is Closed!
+해외 지점 시찰 명령이 떨어졌다.\n배달 출장 칸으로 이동한다.	You have been sent to inspect an overseas branch.\nGo to Delivery.
+구조 헬기를 불러 두었다.\n영업정지를 당하면 바로 풀려난다.	A rescue chopper is on call.\nIf your shop is Closed, reopen at once.
 
 # ── 게임 화면: 카드 뽑기, 주사위, 무인도 ──
 보관 가능	Keepable
@@ -511,21 +562,29 @@ BBG치킨	BBG Chicken
 # ── 보드 칸 이름 (자리가 좁아서 짧게. 키는 "칸:" + 한국어 문장) ──
 칸:황금열쇠	Key
 칸:기부금 수령	Charity
-칸:노노치킨	Nono
-칸:교교치킨	Gyogyo
-칸:기가커피	Giga
-칸:굽지마치킨	Gupjima
-칸:BBG치킨	BBG
-칸:시댁치킨	In-Law
-칸:도미솔피자	Domisol
-칸:열심당	Yeolsim
-칸:피자학원	P. School
-칸:원썸카페	Onesome
-칸:버거퀸	B. Queen
-칸:파파스터치	Papa's
-칸:런던바게뜨	Baguette
-칸:던져도너츠	Toss
-칸:컵컵케이크	Cupcup
+칸:바삭북치킨	Drumstick
+칸:기와장독치킨	Tile Roof
+칸:나침반다방	Wayfarer
+칸:화덕굴뚝치킨	Chimney
+칸:보라천막치킨	Purple Tent
+칸:울타리집치킨	Picket
+칸:콧노래피자	Melody
+칸:꽃창가피자	Window Box
+칸:새벽굴뚝빵집	Daybreak
+칸:시계탑피자	Clock Tower
+칸:크림발코니	Balcony
+칸:등대버거	Lighthouse
+칸:기찻길버거	Railcar
+칸:바퀴달린버거	Rolling Bun
+칸:유리창셰이크	Shakes
+칸:우체통빵집	Mailbox
+칸:구름스쿱	Cloud Scoop
+칸:굴렁쇠도넛	Hoop
+칸:찻잎항구	Tea Harbor
+칸:눈사람빙수	Snowman
+칸:둥근해피자	Sunny Side
+칸:리본하트피자	Sweetheart
+칸:부릉부릉버거	Vroom
 
 # ── 차례 표시 (영어는 이름과 붙여 쓴다) ──
 {0}님의 차례	{0}'s turn
@@ -653,8 +712,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 
 # ── 음성 채팅 (v1.4.1) ──
 음성	Voice
-음성 켜짐	Voice on
-마이크 꺼짐	Mic off
 음성 채팅	Voice chat
 참여하면 같은 방에서 음성에 참여한 사람과 이야기해요	Join to talk with others in this room who joined voice
 마이크를 허용해 주세요	Please allow the microphone
@@ -715,8 +772,10 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 도착하면 3턴 동안 영업정지예요. 그 사이 더블이 나오면 풀려나고, 그 더블만큼 이동해요.	You're stuck for 3 turns. Roll doubles to get free and move by that roll.
 더블이 아니면 이동하지 못하고 남은 턴이 하나씩 줄어요.	Without doubles you stay put and the remaining turns count down.
 탈출권이 있으면 바로 빠져나올 수 있어요.	An escape ticket lets you leave right away.
+프랜차이즈 거리에서는 영업정지라고 나와요.	On Franchise Street it is called Closed.
 도착하면 다음 차례에 가고 싶은 칸을 골라 이동해요. 세계여행 칸은 고를 수 없어요.	Land here and pick any tile to travel to on your next turn. The World Tour tile itself can't be chosen.
 세계여행으로 도착한 뒤에는 더블이 나와도 차례가 넘어가요.	After arriving by World Tour, your turn ends even if you rolled doubles.
+프랜차이즈 거리에서는 배달 출장이라고 나와요.	On Franchise Street it is called Delivery.
 세금과 기부금	Taxes and donations
 세무조사 칸에 도착하면 세금 100,000원을 내요. 현금이 모자라면 가진 만큼만 내요.	Land on the tax audit tile to pay 100,000 in tax. If you're short, you pay what you have.
 낸 세금은 적립금으로 쌓이고, 기부금 수령 칸에 도착한 사람이 쌓인 돈을 전부 받아요.	Paid taxes pile up as a fund, and whoever lands on the Collect donations tile takes it all.
@@ -764,7 +823,6 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 상점	Shop
 새 닉네임	New nickname
 계정	Account
-초상화	Portrait
 이메일 계정 ({0})	Email account ({0})
 이 기기의 계정 (이메일을 연결하면 다른 기기에서도 이어서 해요)	This device's account (link an email to continue on other devices)
 풀네임: 아직 저장되지 않았어요	Full name: not saved yet
@@ -774,9 +832,8 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 업적 진행도를 아직 불러오지 못했어요. 온라인에 연결되면 보여요	Achievement progress hasn't loaded yet. It shows once you're online
 달성한 업적 {0} / {1}	Achievements unlocked {0} / {1}
 풀네임 복사	Copy full name
-친구의 풀네임 (예: 철수#C2A9)	Friend's full name (e.g. Alex#C2A9)
+친구의 풀네임 (예: 철수#C2A9)이나 계정 번호	Friend's full name (e.g. Alex#C2A9) or account ID
 친구 추가	Add friend
-차단 목록	Blocked
 차단한 사람이 없어요. 차단하면 그 사람의 채팅과 음성이 보이지 않아요	You haven't blocked anyone. Blocking hides that player's chat and voice
 내 풀네임: 아직 저장되지 않았어요	My full name: not saved yet
 내 풀네임: {0}	My full name: {0}
@@ -790,8 +847,32 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 닉네임을 바꿨어요. 서버 저장은 다음 접속 때 다시 해 볼게요	Nickname changed. We'll try saving it to the server again next time you connect
 {0}님, 어서 오세요	Welcome, {0}
 
+# ── 캐릭터 꾸미기 상품 (v1.4.2 5번, CosmeticCatalog) ──
+단발	Bob
+짧은 머리	Short Hair
+포니테일	Ponytail
+반팔 티셔츠	T-Shirt
+긴팔 티셔츠	Long-Sleeve Tee
+원피스	Dress
+반바지	Shorts
+긴바지	Pants
+운동화	Sneakers
+구두	Dress Shoes
+
+# ── 꾸미기 탭 (v1.4.2 5번, CosmeticPanel) ──
+꾸미기	Style
+피부색	Skin
+머리 색	Hair color
+머리	Hair
+상의	Top
+하의	Bottom
+신발	Shoes
+옷 색은 게임에서 내 자리 색으로 바뀌어요	In a game, your clothes take your seat color
+고르지 않으면 자리마다 다른 기본 모습이에요	If you don't choose, you get a default look for your seat
+
 # ── 플레이어 정보 창 (v1.4.1 9번, PlayerInfoPopup, FriendService) ──
 플레이어 정보	Player Info
+정보	Info
 이 플레이어의 정보는 지금 볼 수 없어요	This player's info isn't available right now
 차단	Block
 친구 삭제	Remove friend
@@ -814,5 +895,37 @@ itch.io 앱으로 설치하면 다음부터 자동으로 업데이트돼요	Inst
 차단 목록 ({0})	Blocked ({0})
 삭제	Remove
 한 번 더 누르면 친구에서 삭제해요	Press again to remove this friend
-풀네임으로 추가하는 기능은 준비 중이에요. 채팅이나 대기방에서 이름을 눌러 추가해 주세요	Adding by full name is coming soon. For now, tap a name in chat or a waiting room to add them
-아직 친구가 없어요. 채팅이나 대기방에서 이름을 눌러 추가해 보세요	No friends yet. Tap a name in chat or a waiting room to add one
+풀네임(예: 철수#C2A9)이나 계정 번호를 입력해 주세요	Enter a full name (e.g. Alex#C2A9) or an account ID
+그런 플레이어를 찾지 못했어요. 풀네임을 다시 확인해 주세요	Player not found. Please check the full name
+지금은 찾을 수 없어요. 잠시 후 다시 해 주세요	Couldn't search right now. Please try again in a moment
+서버에 연결돼 있을 때 추가할 수 있어요	You can add friends while connected to the server
+이미 친구예요	You're already friends
+나는 친구로 추가할 수 없어요	You can't add yourself
+아직 친구가 없어요. 풀네임으로 찾거나, 채팅과 대기방에서 이름을 눌러 추가해 보세요	No friends yet. Search by full name, or tap a name in chat or a waiting room
+
+# ── 따라 하기 안내 (v1.4.2 6번, LobbyManager.LobbyGuideSteps, UIManager.AddGameGuide) ──
+따라 하며 배우기	Guided tour
+다음	Next
+건너뛰기	Skip
+안내 끄기	Turn off tips
+우리의 주사위 여행에 온 걸 환영해요!\n처음이니까 잠깐 같이 둘러볼까요?	Welcome to Our Dice Trip!\nShall we take a quick look around?
+여기가 내 프로필이에요. 눌러 보세요.	This is your profile. Tap it.
+꾸미기를 누르면 내 캐릭터를 바꿀 수 있어요.	Tap Style to change your character.
+마음에 드는 모습을 골라 보세요. 다 골랐으면 다음을 눌러요.	Pick a look you like. Tap Next when you're done.
+닫기를 눌러 로비로 돌아가요.	Tap Close to go back to the lobby.
+여기는 설정이에요. 자세한 규칙은 설정의 규칙 안내에서 언제든 볼 수 있어요.	These are the settings. You can read the full rules there anytime.
+다른 사람이 만든 방은 여기에 나와요. 방을 골라 들어가면 같이 할 수 있어요.	Rooms made by other players show up here. Pick one to join and play together.
+첫 판은 방을 만들어서 봇과 해 봐요. 방 만들기를 눌러 주세요.	Let's play your first game with a bot. Tap Create Room.
+맵과 인원을 고를 수 있어요. 그대로 두고 아래의 방 만들기를 눌러도 돼요.	You can choose the map and the number of players, or just create the room as it is.
+봇을 넣어 볼까요? 오른쪽 화살표를 눌러 주세요.	Let's add a bot. Tap the right arrow.
+바꾼 설정은 적용을 눌러야 방에 들어가요.	Tap Apply to use the new settings.
+땅을 사서 통행료를 받고, 끝까지 살아남거나 총자산이 가장 많으면 이겨요.\n이제 시작을 눌러 볼까요?	Buy land and collect tolls. Be the last one standing, or have the most assets, to win.\nReady? Tap Start.
+내 차례예요! 버튼을 꾹 눌렀다 떼면 주사위를 굴려요.\n더블이 나오면 한 번 더 굴려요.	It's your turn! Press and hold the button, then let go to roll.\nRoll doubles to go again.
+지금은 영업정지예요.\n더블이 나오면 바로 풀려나요.	You're stuck here for now.\nRoll doubles to get out right away.
+주인 없는 땅이에요. 사 두면 여기에 도착한 사람에게 통행료를 받아요.	Nobody owns this land. Buy it to collect a toll from anyone who lands here.
+내 땅에 다시 왔어요. 건물을 지으면 통행료가 올라가요.	You're back on your land. Build on it to raise the toll.
+통행료를 내고도 돈이 넉넉해요. 이 땅을 인수하면 내 땅이 돼요.	You still have enough money after the toll. Take over this land to make it yours.
+황금열쇠 카드예요. 바로 쓰이는 카드도 있고, 들고 있다가 필요할 때 쓰는 카드도 있어요.	A Golden Key card! Some take effect right away, and some you keep and use later.
+탈출할 수 있는 카드가 있어요. 카드를 쓰거나, 아껴 두고 더블을 노려 보세요.	You have a card that gets you out. Use it, or save it and try for doubles.
+통행료가 모자라요. 보드에서 팔 땅을 고르거나 자동 선택을 누른 다음, 매각 완료를 눌러요.	You can't cover the toll. Pick land to sell on the board or tap Auto select, then tap Confirm sale.
+보드에서 칸을 하나 고르고, 창의 완료 버튼을 눌러요.	Pick a tile on the board, then tap the confirm button.

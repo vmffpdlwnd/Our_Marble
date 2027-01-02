@@ -28,6 +28,9 @@ public class CardDrawView : UIView
     [SerializeField] private TMP_Text confirmLabel;
     [SerializeField] private float flipSeconds = 0.5f;
 
+    /// <summary>카드를 다 뒤집어서 확인을 누를 수 있는지. 저절로 닫히는 카드(다른 사람이 뽑은 것)는 항상 false</summary>
+    public bool CanConfirm => IsOpen && confirmButton != null && confirmButton.gameObject.activeSelf && confirmButton.interactable;
+
     public override void Bind()
     {
         const string c = "CardDrawPopup/Card/";
@@ -54,7 +57,7 @@ public class CardDrawView : UIView
         autoCloseTween?.Kill();
         bool autoClose = autoCloseSeconds > 0f;
 
-        if (cardNameText != null) cardNameText.text = cardName;
+        SetFitText(cardNameText, cardName);
         if (descriptionText != null) descriptionText.text = description;
         if (cardImage != null)
         {

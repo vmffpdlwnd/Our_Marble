@@ -21,6 +21,7 @@
 //
 // 음성 중계 (v1.4.1 2번): POST /turn (헤더 X-Authorization: PlayFab 세션 티켓)
 //   { "iceServers": [ ... ] }  Cloudflare TURN의 잠깐 쓰는 접속 정보. TURN 키는 Worker의 비밀 값(TURN_KEY_ID, TURN_KEY_API_TOKEN)
+//   VOICE_OFF가 "1"이면 아무에게도 주지 않는다 (503. 음성을 닫을 때. 새 빌드의 버튼은 Title Data GameLive의 voice로 숨긴다)
 //   401 계정 확인 실패, 403 온라인 차단, 429 너무 자주, 503 키 없음이나 발급 실패
 
 import { DurableObject } from "cloudflare:workers";
@@ -173,8 +174,9 @@ export class LobbyChatRoom extends DurableObject {
       .filter(ws => ws !== leaving && ws.readyState === WebSocket.OPEN)
       .map(ws => ({ ws, state: ws.deserializeAttachment() ?? {} }))
       .filter(p => p.state.pid);
-    const message = { t: "count", lobby: people.filter(p => p.state.lobby).length, online: people.length };
-    for (const p of people) sendSafely(p.ws, message);
+    // 모두에게 같은 글이라 한 번만 만든다
+    const message = JSON.stringify({ t: "count", lobby: people.filter(p => p.state.lobby).length, online: people.length });
+    for (const p of people) sendTextSafely(p.ws, message);
   }
 
   // ───────────── 채팅 ─────────────
@@ -204,11 +206,14 @@ export class LobbyChatRoom extends DurableObject {
     ws.serializeAttachment({ ...state, sends });
 
     // 저장하지 않고, 계정 확인이 끝나 지금 로비에 있는 사람에게만 뿌린다. 내가 보낸 글인지(mine)는 받는 사람마다 다르다
-    const item = { pid: state.pid, name: state.name, text: maskBadWords(text), time: now };
+    // 글은 내 것과 남의 것 두 가지뿐이라 미리 만들어 두고 보낸다
+    const item = { t: "chat", pid: state.pid, name: state.name, text: maskBadWords(text), time: now };
+    const forMe = JSON.stringify({ ...item, mine: true });
+    const forOthers = JSON.stringify({ ...item, mine: false });
     for (const other of this.ctx.getWebSockets()) {
       const otherState = other.deserializeAttachment() ?? {};
       if (!otherState.pid || !otherState.lobby) continue;
-      sendSafely(other, { t: "chat", ...item, mine: otherState.pid === item.pid });
+      sendTextSafely(other, otherState.pid === item.pid ? forMe : forOthers);
     }
   }
 }
@@ -219,6 +224,7 @@ export class LobbyChatRoom extends DurableObject {
 async function handleTurn(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== "POST") return reply(405, { error: "method" });
+  if (env.VOICE_OFF === "1") return reply(503, { error: "off" });
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return reply(503, { error: "not configured" });
 
   const ticket = request.headers.get("X-Authorization");
@@ -274,13 +280,16 @@ async function verifyAccount(env, ticket, local) {
     return { pid: "dev-" + name, name, banned: false };
   }
 
-  const info = await callPlayFab(env, "Client/GetAccountInfo", ticket, {});
+  // 두 값은 서로 상관없어서 같이 묻는다. 하나씩 물으면 로비 채팅과 음성 중계가 연결될 때까지 PlayFab을 두 번 오가며 기다린다
+  const [info, data] = await Promise.all([
+    callPlayFab(env, "Client/GetAccountInfo", ticket, {}),
+    callPlayFab(env, "Client/GetUserReadOnlyData", ticket, { Keys: ["Sanction"] }),
+  ]);
   const pid = info?.AccountInfo?.PlayFabId;
   if (!pid) return null;
   const name = extractNickname(info.AccountInfo.TitleInfo?.DisplayName ?? "");
 
   // 온라인 차단(4~7단계) 중이면 받지 않는다. 읽지 못하거나 값이 깨졌으면 제재가 없는 것으로 본다(클라이언트 SanctionRules와 같다)
-  const data = await callPlayFab(env, "Client/GetUserReadOnlyData", ticket, { Keys: ["Sanction"] });
   return { pid, name, banned: isOnlineBanned(data?.Data?.Sanction?.Value) };
 }
 
@@ -333,7 +342,11 @@ function isLocalRequest(request) {
 }
 
 function sendSafely(ws, message) {
-  try { ws.send(JSON.stringify(message)); } catch { /* 끊기는 중인 소켓 */ }
+  sendTextSafely(ws, JSON.stringify(message));
+}
+
+function sendTextSafely(ws, text) {
+  try { ws.send(text); } catch { /* 끊기는 중인 소켓 */ }
 }
 
 function closeSafely(ws, code, reason) {

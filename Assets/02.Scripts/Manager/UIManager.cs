@@ -115,7 +115,38 @@ public class UIManager : MonoBehaviour
             topBar.SetBankruptButton(RequestBankruptcy);
             topBar.SetAfkButton(ToggleAfk);
         }
+
+        AddGameGuide();
     }
+
+    // 첫 게임의 따라 하기 안내 (v1.4.2 6번). 창이 처음 열릴 때 한 번씩 알려 준다. 순서가 저장되는 번호라 바꾸지 않고 뒤에 더한다
+    private void AddGameGuide()
+    {
+        if (diceRoll == null) return;
+        Transform roll = diceRoll.transform.Find("DiceRollPanel/RollButton");
+        var guide = gameObject.AddComponent<GameGuide>();
+        guide.Init(() => (settings != null && settings.IsOpen) || (exitConfirm != null && exitConfirm.IsOpen) || RulesGuidePopup.IsOpen || PlayerInfoPopup.IsOpen,
+            roll != null ? roll.GetComponent<Image>() : null, roll != null ? roll.GetComponentInChildren<TMPro.TMP_Text>(true) : null);
+
+        Func<RectTransform> dice = () => diceRoll.transform.Find("DiceRollPanel") as RectTransform;
+        guide.Add("내 차례예요! 버튼을 꾹 눌렀다 떼면 주사위를 굴려요.\n더블이 나오면 한 번 더 굴려요.", () => diceRoll.IsOpen && diceRoll.CanRoll && diceRoll.IslandTurnsRemaining == 0, dice);
+        guide.Add("지금은 영업정지예요.\n더블이 나오면 바로 풀려나요.", () => diceRoll.IsOpen && diceRoll.CanRoll && diceRoll.IslandTurnsRemaining > 0, dice);
+        AddWindowHint(guide, purchase, "주인 없는 땅이에요. 사 두면 여기에 도착한 사람에게 통행료를 받아요.", () => !buildWindow);
+        AddWindowHint(guide, purchase, "내 땅에 다시 왔어요. 건물을 지으면 통행료가 올라가요.", () => buildWindow);
+        AddWindowHint(guide, takeover, "통행료를 내고도 돈이 넉넉해요. 이 땅을 인수하면 내 땅이 돼요.");
+        AddWindowHint(guide, cardDraw, "황금열쇠 카드예요. 바로 쓰이는 카드도 있고, 들고 있다가 필요할 때 쓰는 카드도 있어요.", () => cardDraw.CanConfirm);
+        AddWindowHint(guide, islandEscape, "탈출할 수 있는 카드가 있어요. 카드를 쓰거나, 아껴 두고 더블을 노려 보세요.");
+        AddWindowHint(guide, sell, "통행료가 모자라요. 보드에서 팔 땅을 고르거나 자동 선택을 누른 다음, 매각 완료를 눌러요.", onBoard: true);
+        AddWindowHint(guide, destinationSelect, "보드에서 칸을 하나 고르고, 창의 완료 버튼을 눌러요.", onBoard: true);
+    }
+
+    private static void AddWindowHint(GameGuide guide, UIView view, string text, Func<bool> when = null, bool onBoard = false)
+    {
+        // 창이 연결돼 있지 않아도 번호가 밀리지 않게 자리는 둔다
+        guide.Add(text, () => view != null && view.IsOpen && (when == null || when()), () => view.transform.Find(view.PanelPath) as RectTransform, onBoard);
+    }
+
+    private bool buildWindow; // 땅 창을 건설로 열었는지 (구매와 건설이 같은 창을 쓴다)
 
     /// <summary>
     /// 상단바의 방 이름과 인원수를 맞춘다. 로비에서 들어왔으면 그 방 정보(LobbyManager.CurrentRoom)를,
@@ -436,7 +467,7 @@ public class UIManager : MonoBehaviour
         if (card == null) { ShowRollDicePopup(); return; }
 
         int turns = Mathf.Max(1, player.IslandTurnsRemaining);
-        islandEscape.ShowHeldCardChoice(turns, Loc.T(card.cardName),
+        islandEscape.ShowHeldCardChoice(turns, CardDisplay.Name(card),
             () => ContinueToRoll(false),
             () => ContinueToRoll(true));
     }
@@ -472,6 +503,7 @@ public class UIManager : MonoBehaviour
     {
         if (purchase == null) return;
 
+        buildWindow = false;
         int id = (int)propertyId;
         PropertyData data = PropertyManager.Instance.GetData(id);
         PlayerState player = GetPlayer(playerId);
@@ -534,6 +566,7 @@ public class UIManager : MonoBehaviour
     {
         if (purchase == null) return;
 
+        buildWindow = true;
         PropertyState state = GetProperty(propertyId);
         PropertyData data = PropertyManager.Instance.GetData(propertyId);
         PlayerState player = GetPlayer(playerId);
@@ -641,7 +674,7 @@ public class UIManager : MonoBehaviour
         }
 
         AskUseHeldCard("{0}을(를) 쓸까요?\n건설비 <s>{1}</s> {2}",
-            new object[] { Loc.T(card.cardName), UIPalette.Money(cost), UIPalette.Money(discounted) },
+            new object[] { CardDisplay.Name(card), UIPalette.Money(cost), UIPalette.Money(discounted) },
             () => Game.Build(playerId, propertyId, true, true),
             () => Game.Build(playerId, propertyId, true, false));
     }
@@ -663,14 +696,14 @@ public class UIManager : MonoBehaviour
 
         const string message = "{0}을(를) 쓸까요?\n통행료 <s>{1}</s> {2}";
         Action askHalf = () => AskUseHeldCard(message,
-            new object[] { Loc.T(half.cardName), UIPalette.Money(toll), UIPalette.Money(CardRules.ApplyTollCard(toll, CardEffectType.TollHalf)) },
+            new object[] { CardDisplay.Name(half), UIPalette.Money(toll), UIPalette.Money(CardRules.ApplyTollCard(toll, CardEffectType.TollHalf)) },
             () => Game.ChooseTollCard(CardEffectType.TollHalf),
             () => Game.ChooseTollCard(null));
 
         if (free == null) { askHalf(); return; }
 
         AskUseHeldCard(message,
-            new object[] { Loc.T(free.cardName), UIPalette.Money(toll), UIPalette.Money(0) },
+            new object[] { CardDisplay.Name(free), UIPalette.Money(toll), UIPalette.Money(0) },
             () => Game.ChooseTollCard(CardEffectType.TollFree),
             half != null ? askHalf : () => Game.ChooseTollCard(null));
     }
@@ -688,7 +721,7 @@ public class UIManager : MonoBehaviour
         }
 
         AskUseHeldCard("{0}님이 {1}을(를) 인수하려고 해요.\n{2}을(를) 쓸까요?",
-            new object[] { NameOf(acquirerId), TileName(propertyId), Loc.T(card.cardName) },
+            new object[] { NameOf(acquirerId), TileName(propertyId), CardDisplay.Name(card) },
             () => Game.ChooseTakeoverShield(true),
             () => Game.ChooseTakeoverShield(false));
     }
@@ -1009,14 +1042,14 @@ public class UIManager : MonoBehaviour
         return null;
     }
 
-    // 신고 버튼을 눌렀을 때 할 일. 자기 자신과 봇은 null이라 버튼이 없다 (v1.4.0)
-    private Action ReportActionOf(PlayerState player)
+    // 카드의 정보 버튼이나 초상화를 눌렀을 때 할 일: 플레이어 정보 창(친구, 차단, 신고)을 연다. 자기 자신과 봇은 null이라 버튼이 없다 (v1.4.2 4번)
+    private Action OpenInfoActionOf(PlayerState player)
     {
         if (player.IsBot || player.PlayerId == LocalPlayer.Id) return null;
 
         long id = player.PlayerId;
         string nickname = player.Nickname;
-        return () => ReportPopup.Request(id, string.IsNullOrEmpty(nickname) ? NameOf(id) : nickname);
+        return () => PlayerInfoPopup.ShowRoomPlayer(id, string.IsNullOrEmpty(nickname) ? NameOf(id) : nickname, null, null, PortraitOf(id));
     }
 
     /// <summary>플레이어 이름과 초상화. 지정하지 않으면 "플레이어 N"과 기본 초상화를 씁니다.</summary>
@@ -1058,7 +1091,7 @@ public class UIManager : MonoBehaviour
             long id = state.PlayerStates[i].PlayerId;
             if (view != null) view.SetProfile(NameOf(id), PortraitOf(id), i);
             if (view != null) view.SetTag(PlayerTagOf(state.PlayerStates[i]), state.PlayerStates[i].IsNewbie);
-            if (view != null) view.SetReport(ReportActionOf(state.PlayerStates[i]));
+            if (view != null) view.SetOpenInfo(OpenInfoActionOf(state.PlayerStates[i]));
         }
         RefreshPlayerCards(animate: false);
 
@@ -1130,7 +1163,7 @@ public class UIManager : MonoBehaviour
         CardData card = cardDeck != null ? cardDeck.FindById(cardId) : null;
         if (cardDraw == null || card == null || cardDraw.IsOpen) return;
 
-        cardDraw.Show(Loc.T(card.cardName), Loc.T(card.description), card.icon, true, null, viewOnly: true);
+        cardDraw.Show(CardDisplay.Name(card), CardDisplay.Description(card), CardDisplay.Icon(card), true, null, viewOnly: true);
     }
 
     // 돈이 바뀐 것을 카드에 반영하고, 바뀐 만큼 돈 변화 표시를 띄웁니다. (EconomyManager.OnMoneyChanged)
@@ -1363,9 +1396,9 @@ public class UIManager : MonoBehaviour
         }
 
         CardData card = cardDeck != null ? cardDeck.FindById(cardId) : null;
-        string cardName = card != null ? Loc.T(card.cardName) : Loc.T("황금열쇠 {0}", cardId);
-        string description = card != null ? Loc.T(card.description) : "";
-        Sprite icon = card != null ? card.icon : null;
+        string cardName = card != null ? CardDisplay.Name(card) : Loc.T("황금열쇠 {0}", cardId);
+        string description = card != null ? CardDisplay.Description(card) : "";
+        Sprite icon = card != null ? CardDisplay.Icon(card) : null;
         bool keepable = card != null && CardRules.IsHeldType(card.effectType); // 보관형이면 "보관 가능" 태그와 "보관하기" 버튼
 
         bool autoClose = forceAutoClose || playerId != LocalPlayerId; // 내 카드가 아니면 자동으로 닫힌다
@@ -1459,7 +1492,7 @@ public class UIManager : MonoBehaviour
                 FinalAsset = bankrupt ? -shortfall : TotalAssetOf(player.PlayerId, player.Money),
                 IsWinner = player == winner,
                 IsBankrupt = bankrupt,
-                OnReport = ReportActionOf(player),
+                OnOpenInfo = OpenInfoActionOf(player),
             });
         }
 
@@ -1838,17 +1871,37 @@ public class UIManager : MonoBehaviour
     private GameManager Game => GameManager.Instance != null ? GameManager.Instance : null;
     private GameState State => Game != null ? Game.gameState : null;
 
+    // 아래 셋은 매 프레임(Update의 버튼과 배지 맞추기)에도 불려서, 부를 때마다 람다를 새로 만드는 List.Find 대신 직접 찾는다
     private PlayerState GetPlayer(long playerId)
-        => State != null ? State.PlayerStates.Find(p => p.PlayerId == playerId) : null;
+    {
+        int index = IndexOf(playerId);
+        return index >= 0 ? State.PlayerStates[index] : null;
+    }
 
     private PlayerState CurrentPlayer => State != null ? GetPlayer(State.CurrentPlayerId) : null;
 
     private PropertyState GetProperty(int propertyId)
-        => State != null ? State.PropertyStates.Find(p => p.PropertyId == propertyId) : null;
+    {
+        GameState state = State;
+        if (state == null) return null;
+        for (int i = 0; i < state.PropertyStates.Count; i++)
+        {
+            if (state.PropertyStates[i].PropertyId == propertyId) return state.PropertyStates[i];
+        }
+        return null;
+    }
 
     // 플레이어 카드 번호(0~3). GameState.PlayerStates의 순서와 같다. 없으면 -1
     private int IndexOf(long playerId)
-        => State != null ? State.PlayerStates.FindIndex(p => p.PlayerId == playerId) : -1;
+    {
+        GameState state = State;
+        if (state == null) return -1;
+        for (int i = 0; i < state.PlayerStates.Count; i++)
+        {
+            if (state.PlayerStates[i].PlayerId == playerId) return i;
+        }
+        return -1;
+    }
 
     private int ColorIndexOf(long playerId) => Mathf.Max(0, IndexOf(playerId));
 
@@ -1861,7 +1914,7 @@ public class UIManager : MonoBehaviour
         return index >= 0 ? Loc.T("플레이어 {0}", index + 1) : Loc.T("플레이어 {0}", playerId);
     }
 
-    // 지정한 초상화가 없으면: 서버가 준 번호(게임 상태, 없으면 대기방 정보), 그것도 없으면 내 것은 내가 고른 그림, 다른 사람은 자리 색의 기본 그림
+    // 프로필 그림. 봇은 로봇, 사람은 꾸민 캐릭터(게임 상태, 없으면 대기방 정보)
     private Sprite PortraitOf(long playerId)
     {
         if (profiles.TryGetValue(playerId, out Profile profile) && profile.Portrait != null) return profile.Portrait;
@@ -1875,10 +1928,9 @@ public class UIManager : MonoBehaviour
             if (bot != null) return bot;
         }
 
-        int? portraitId = player?.PortraitId ?? roomPlayer?.portraitId;
-        if (portraitId.HasValue) return PortraitLibrary.For(portraitId, ColorIndexOf(playerId));
-
-        return playerId == LocalPlayerId ? PortraitLibrary.Selected : PortraitLibrary.Default(ColorIndexOf(playerId));
+        // 사람은 꾸민 캐릭터 (v1.4.2 5번). 정보가 없으면 내 것은 내가 고른 모습, 다른 사람은 자리의 기본 모습
+        Loadout look = player?.Loadout ?? roomPlayer?.loadout ?? (playerId == LocalPlayerId ? PhotonConnection.Instance.Cosmetics.Chosen : null);
+        return CharacterPortrait.For(look, ColorIndexOf(playerId));
     }
 
     private readonly Dictionary<int, Sprite> tileImages = new Dictionary<int, Sprite>();

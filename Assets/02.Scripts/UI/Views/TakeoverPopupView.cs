@@ -78,7 +78,7 @@ public class TakeoverPopupView : UIView
             tileImage.color = image != null ? Color.white : placeholderColor; // 그림이 없으면 이전 땅 그림이 남지 않게 자리표시로 되돌린다
         }
         SetActive(imagePlaceholder, image == null);
-        if (tileNameText != null) tileNameText.text = tileName;
+        SetFitText(tileNameText, tileName);
         if (ownerText != null)
             ownerText.text = Loc.T("<color={0}>●</color> {1} 님의 땅", UIPalette.Hex(UIPalette.PlayerColor(ownerColorIndex)), ownerName);
         if (!special) stageTrack.Set(level);

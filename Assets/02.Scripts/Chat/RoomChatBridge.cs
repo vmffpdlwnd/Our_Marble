@@ -42,7 +42,7 @@ public static class RoomChatBridge
         {
             Sender = name,
             ColorIndex = colorIndex,
-            Text = content,
+            Text = ChatFilter.Mask(content), // 욕설은 받는 쪽에서 가린다 (v1.4.2 4번)
             IsLocal = playerId == LocalPlayer.Id,
             PlayerId = playerId, // 이름을 누르면 플레이어 정보 (v1.4.1 9번)
             AccountId = photon == null || photon.OfflineMode ? null : photon.LobbyBridge.AccountIdOf(playerId), // 차단한 사람인지 볼 때 쓴다 (v1.4.1 9-2)

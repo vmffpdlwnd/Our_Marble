@@ -611,6 +611,13 @@ public class RoomSetupView : UIView
         RefreshAll();
     }
 
+    // 따라 하기 안내가 가리키는 곳과 지금 상태 (v1.4.2 6번)
+    public RectTransform BotAddButton => botNextButton != null ? (RectTransform)botNextButton.transform : null;
+    public RectTransform ApplyButton => applyButton != null ? (RectTransform)applyButton.transform : null;
+    public RectTransform StartButton => startButton != null ? (RectTransform)startButton.transform : null;
+    public int DraftBots => draft.BotCount;
+    public bool HasUnapplied => !SameSettings(applied, draft);
+
     private static int ClosestIndex<T>(T[] choices, T value) where T : IComparable<T>
     {
         int best = 0;
