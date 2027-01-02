@@ -1,9 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 노치와 카메라 구멍에 UI가 가리지 않게 한다 (v1.4.3 1번, 안드로이드).
+/// 안드로이드 화면 맞춤 (v1.4.3 1번). 두 가지를 한다.
+///
+/// 1. 16:9가 아닌 화면에서 UI가 잘리지 않게 모든 CanvasScaler를 Expand로 바꾼다. 화면은 1920x1080으로 만들었는데,
+///    가로와 세로를 반씩 맞추면(Match 0.5) 긴 폰에서는 세로가 1080보다 작아져 아래 버튼이 잘린다.
+///    Expand는 어느 쪽도 1920x1080보다 작아지지 않는다.
+///
+/// 2. 노치와 카메라 구멍에 UI가 가리지 않게 한다.
 /// Android 15부터는 "Render outside safe area"를 꺼도 화면이 노치까지 그려져서 코드로 맞춘다.
 ///
 /// 씬과 프리팹을 고치지 않도록, 모든 화면 캔버스를 위에서부터 내려가며 본다.
@@ -30,6 +37,12 @@ public class SafeAreaFitter : MonoBehaviour
     private readonly List<Canvas> canvases = new List<Canvas>();
     private float refreshAt;
 
+    private void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
+    private void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+
+    // 새 씬의 캔버스는 간격을 기다리지 않고 바로 맞춘다
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => refreshAt = 0f;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
     {
@@ -40,14 +53,14 @@ public class SafeAreaFitter : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (Time.unscaledTime >= refreshAt) Refresh();
+
         Rect safe = Screen.safeArea;
         var min = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
         var max = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
 
         // 노치가 없고 옮겨 둔 것도 없으면 할 일이 없다
         if (moved.Count == 0 && Near(min, Vector2.zero) && Near(max, Vector2.one)) return;
-
-        if (Time.unscaledTime >= refreshAt) Refresh();
 
         foreach (Canvas canvas in canvases)
             if (canvas != null) FitChildren(canvas.transform, min, max);
@@ -62,7 +75,11 @@ public class SafeAreaFitter : MonoBehaviour
         {
             Transform parent = canvas.transform.parent;
             bool root = parent == null || parent.GetComponentInParent<Canvas>(true) == null;
-            if (root && canvas.renderMode != RenderMode.WorldSpace && canvas.name != GuideCanvas) canvases.Add(canvas);
+            if (!root || canvas.renderMode == RenderMode.WorldSpace) continue;
+
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            if (scaler != null) scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            if (canvas.name != GuideCanvas) canvases.Add(canvas);
         }
 
         // 씬이 바뀌며 없어진 것은 버린다
@@ -78,6 +95,8 @@ public class SafeAreaFitter : MonoBehaviour
         {
             var rect = parent.GetChild(i) as RectTransform;
             if (rect == null) continue;
+            // 비율을 맞춰 화면을 채우는 그림(타이틀 배경)은 AspectRatioFitter가 앵커를 정한다. 건드리면 서로 덮어쓴다
+            if (rect.GetComponent<AspectRatioFitter>() != null) continue;
 
             if (!moved.ContainsKey(rect) && CoversScreen(rect)) FitChildren(rect, safeMin, safeMax);
             else Fit(rect, safeMin, safeMax);

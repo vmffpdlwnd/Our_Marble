@@ -912,7 +912,9 @@ public class RoomSetupView : UIView
         if (chatInput == null) return;
         string text = chatInput.text;
         chatInput.text = string.Empty;
-        chatInput.ActivateInputField(); // 엔터로 보낸 뒤에도 계속 입력할 수 있게 한다
+#if !UNITY_ANDROID
+        chatInput.ActivateInputField(); // 엔터로 보낸 뒤에도 계속 입력할 수 있게 한다. 안드로이드는 키보드의 "완료"가 엔터라서, 다시 켜면 키보드가 또 뜬다
+#endif
         if (string.IsNullOrWhiteSpace(text)) return;
 
         var me = slotData[localSlot];
